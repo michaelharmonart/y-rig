@@ -8,7 +8,7 @@ from yrig.joint import create_joint
 from yrig.spline.matrix_spline.build import matrix_spline_from_transforms
 from yrig.transform.utils import create_transform
 
-from .guide.curve import GuideCurve, get_curve_point_matrix
+from ..guide.curve import GuideCurve, get_curve_point_matrix
 from .stabilization import (
     build_stabilized_drivers,
     connect_limited_control,

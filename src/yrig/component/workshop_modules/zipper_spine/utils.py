@@ -3,7 +3,7 @@ from maya import cmds
 
 from yrig.transform import get_position
 
-from .guide.core import GuideInfo, create_guide_from_position
+from ..guide.core import GuideInfo, create_guide_from_position
 
 
 def curve_midpoint(curve: str) -> GuideInfo:
