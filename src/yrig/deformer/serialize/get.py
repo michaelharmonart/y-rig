@@ -1,3 +1,5 @@
+import numpy as np
+from numpy.typing import NDArray
 from pxr import Sdf, Tf, Vt
 from pxr.Sdf import PrimSpec
 
@@ -7,14 +9,29 @@ from yrig.usd.attribute import define_attr
 
 
 def define_weight_map_prim_from_weights(
-    layer: Sdf.Layer, path: Sdf.Path, weights: Vt.FloatArray
+    layer: Sdf.Layer,
+    path: Sdf.Path,
+    weights: NDArray[np.float32],
 ) -> Sdf.PrimSpec:
     weight_map_prim = Sdf.CreatePrimInLayer(layer, path)
     weight_map_prim.specifier = Sdf.SpecifierDef
     weight_map_prim.typeName = "WeightMap"
 
+    point_indices_array = np.flatnonzero(weights)
+    sparse_array = weights[point_indices_array]
+    sparse_weights: Vt.FloatArray = Vt.FloatArray.FromNumpy(sparse_array)
+    point_indices: Vt.IntArray = Vt.IntArray.FromNumpy(point_indices_array)
+
     weights_attr = define_attr(weight_map_prim, "weights", Sdf.ValueTypeNames.FloatArray)
-    weights_attr.default = weights
+    weights_attr.default = sparse_weights
+
+    if point_indices is not None:
+        point_count_attr = define_attr(weight_map_prim, "pointCount", Sdf.ValueTypeNames.Int)
+        point_count_attr.default = len(weights)
+        point_indices_attr = define_attr(
+            weight_map_prim, "pointIndices", Sdf.ValueTypeNames.IntArray
+        )
+        point_indices_attr.default = point_indices
     return weight_map_prim
 
 
@@ -49,10 +66,10 @@ def define_deformer_weights_prim_from_deformer(
         output_geometry_path = get_path_at_index(str(deformer_node), index)
         weight_map_prim_path = path.AppendChild(output_geometry_path.partialPathName())
         weights_array = get_weights(str(deformer_node), index)
-        weights: Vt.FloatArray = Vt.FloatArray.FromNumpy(weights_array)
-        weight_map_prim = define_weight_map_prim_from_weights(layer, weight_map_prim_path, weights)
+        weight_map_prim = define_weight_map_prim_from_weights(
+            layer, weight_map_prim_path, weights_array
+        )
         weight_map_prims.append(weight_map_prim)
-
     weight_maps_rel = Sdf.RelationshipSpec(deformer_prim, "weightMaps", False)
     weight_maps_rel.targetPathList.explicitItems = [
         prim.path.MakeRelativePath(deformer_prim.path) for prim in weight_map_prims

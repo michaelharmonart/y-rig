@@ -76,9 +76,6 @@ def _float_buffer(count: int) -> tuple[om.MScriptUtil, Any]:
     return util, util.asFloatPtr()
 
 
-# TODO: Make sparse versions of these helpers for faster apply and smaller USD files.
-
-
 def get_weights(deformer: str, input: str | int) -> NDArray[np.float32]:
     """Return an independent float32 array with one weight per mesh vertex.
 

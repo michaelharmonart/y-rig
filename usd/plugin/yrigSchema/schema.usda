@@ -51,6 +51,9 @@ class WeightMap "WeightMap" (
     inherits = </Typed>
 )
 {
+    uniform int pointCount (
+        doc = "**Optional property**. Required when using **pointIndices**."
+    )
     uniform int[] pointIndices (
         doc = """**Optional property**. Indices into the original geometry that
             correspond to the values in *weights*. If

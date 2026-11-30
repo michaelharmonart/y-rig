@@ -46,6 +46,16 @@ class WeightMap "WeightMap" (
     }
 )
 {
+    uniform int pointCount (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform int[] pointIndices (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
     uniform float[] weights
 }
 
