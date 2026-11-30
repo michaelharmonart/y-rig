@@ -56,11 +56,11 @@ def create_sticky_attributes(
             name=f"zipper_sticky_{direction}_normalize_RMV",
         )
 
-        cmds.setAttr(f"{remap}.inputMin", 0.0)
-        cmds.setAttr(f"{remap}.inputMax", arc_length)
+        cmds.setAttr(f"{remap}.inputMin", 0.0)  # type:ignore
+        cmds.setAttr(f"{remap}.inputMax", arc_length)  # type:ignore
 
-        cmds.setAttr(f"{remap}.outputMin", 0.0)
-        cmds.setAttr(f"{remap}.outputMax", 1.0)
+        cmds.setAttr(f"{remap}.outputMin", 0.0)  # type:ignore
+        cmds.setAttr(f"{remap}.outputMax", 1.0)  # type:ignore
 
         cmds.connectAttr(
             attr,
@@ -111,7 +111,7 @@ def create_sticky_midpoint(
 
     cmds.setAttr(
         f"{blend}.target[0].weight",
-        0.5,
+        0.5,  # type:ignore
     )
 
     # Convert midpoint world matrix to guts space.
@@ -172,7 +172,7 @@ def connect_sticky_weight(
 
     cmds.setAttr(
         f"{falloff}.input2X",
-        step,
+        step,  # type:ignore
     )
 
     def create_direction_remap(
@@ -186,11 +186,11 @@ def connect_sticky_weight(
             name=f"{name}_{direction}_start_PMA",
         )
 
-        cmds.setAttr(f"{start}.operation", 2)
+        cmds.setAttr(f"{start}.operation", 2)  # type:ignore
 
         cmds.setAttr(
             f"{start}.input1D[0]",
-            full_position,
+            full_position,  # type:ignore
         )
 
         cmds.connectAttr(
@@ -203,8 +203,8 @@ def connect_sticky_weight(
             name=f"{name}_{direction}_start_CLAMP",
         )
 
-        cmds.setAttr(f"{clamp}.minR", 0.0)
-        cmds.setAttr(f"{clamp}.maxR", 1.0)
+        cmds.setAttr(f"{clamp}.minR", 0.0)  # type:ignore
+        cmds.setAttr(f"{clamp}.maxR", 1.0)  # type:ignore
 
         cmds.connectAttr(
             f"{start}.output1D",
@@ -228,16 +228,16 @@ def connect_sticky_weight(
 
         cmds.setAttr(
             f"{remap}.inputMax",
-            full_position,
+            full_position,  # type:ignore
         )
 
-        cmds.setAttr(f"{remap}.outputMin", 0.0)
-        cmds.setAttr(f"{remap}.outputMax", 1.0)
+        cmds.setAttr(f"{remap}.outputMin", 0.0)  # type:ignore
+        cmds.setAttr(f"{remap}.outputMax", 1.0)  # type:ignore
 
         # Smooth interpolation.
         cmds.setAttr(
             f"{remap}.value[0].value_Interp",
-            2,
+            2,  # type:ignore
         )
 
         return f"{remap}.outValue"
@@ -275,8 +275,8 @@ def connect_sticky_weight(
         name=f"{name}_weight_CLAMP",
     )
 
-    cmds.setAttr(f"{weight_clamp}.minR", 0.0)
-    cmds.setAttr(f"{weight_clamp}.maxR", 1.0)
+    cmds.setAttr(f"{weight_clamp}.minR", 0.0)  # type:ignore
+    cmds.setAttr(f"{weight_clamp}.maxR", 1.0)  # type:ignore
 
     cmds.connectAttr(
         f"{weight_sum}.output1D",
@@ -360,12 +360,12 @@ def drive_sticky_joint(
     # Avoid introducing scale or shear blending.
     cmds.setAttr(
         f"{blend}.target[0].scaleWeight",
-        0.0,
+        0.0,  # type:ignore
     )
 
     cmds.setAttr(
         f"{blend}.target[0].shearWeight",
-        0.0,
+        0.0,  # type:ignore
     )
 
     # -----------------------------------

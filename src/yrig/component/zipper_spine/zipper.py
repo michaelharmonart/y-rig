@@ -1,27 +1,26 @@
-from yrig.transform.utils import create_space_switch
-from yrig.component.zipper_spine.module_utils import create_module_switch, module_space
-from maya import cmds
+from dataclasses import dataclass
+from itertools import pairwise
+
 import maya.api.OpenMaya as om
+from maya import cmds
 from maya.api.OpenMaya import (
-    MMatrix,
-    MSelectionList,
-    MFnNurbsCurve,
     MFn,
-    MSpace,
+    MFnNurbsCurve,
+    MMatrix,
     MPoint,
+    MSelectionList,
+    MSpace,
 )
 
-from yrig.control import create_control, Control, set_override_color
-
-from .guide.core import GuideInfo
-from .utils import get_closest_curve_matrix
-from .guide.curve import get_curve_point_matrix
-
+from yrig.component.zipper_spine.module_utils import module_space
+from yrig.control import Control, create_control, set_override_color
 from yrig.joint import create_joint
 from yrig.skin.split.tag import tag_for_weight_split
 from yrig.spline.matrix_spline.build import matrix_spline_from_transforms
 
-from dataclasses import dataclass
+from .guide.core import GuideInfo
+from .guide.curve import get_curve_point_matrix
+from .utils import get_closest_curve_matrix
 
 
 @dataclass
@@ -220,12 +219,6 @@ def build_zipper_sub_controls(
 
         control_index += 1
 
-    # Print mapping from top to bottom
-    print("\nZipper Sub Control Mapping:")
-
-    for zipper_ctrl, spine_ctrl in reversed(mapping):
-        print(f"{zipper_ctrl.transform} -> {spine_ctrl.transform}")
-
     return sub_controls
 
 
@@ -240,12 +233,12 @@ def get_average_control_distance(controls: list[Control]) -> float:
                 query=True,
                 worldSpace=True,
                 translation=True,
-            )  # type:ignore
+            )  # type: ignore
         )
         for ctrl in controls
     ]
 
-    distances = [a.distanceTo(b) for a, b in zip(positions, positions[1:], strict=False)]
+    distances = [a.distanceTo(b) for a, b in pairwise(positions)]
 
     return sum(distances) / len(distances)
 

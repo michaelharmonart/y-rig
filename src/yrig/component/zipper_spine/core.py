@@ -1,4 +1,3 @@
-from yrig.name import get_side
 from dataclasses import dataclass
 
 from maya import cmds
@@ -6,6 +5,7 @@ from maya import cmds
 from yrig.control import create_control, set_override_color
 from yrig.control.core import Control
 from yrig.joint import create_joint
+from yrig.name import get_side
 from yrig.skin.split.tag import tag_for_weight_split
 from yrig.transform import create_transform
 
@@ -14,9 +14,9 @@ from .guide.curve import GuideCurve, get_curve_point_matrix
 from .hybrid import build_hybrid
 from .module_utils import create_module_switch, module_prep, module_space
 from .stabilization import connect_limited_control, create_limited_control
-from .utils import align_guides
-from .zipper import build_zipper, ZipperInfo
 from .sticky import build_sticky_zipper
+from .utils import align_guides
+from .zipper import ZipperInfo, build_zipper
 
 
 @dataclass
