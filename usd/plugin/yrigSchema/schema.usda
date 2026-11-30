@@ -46,3 +46,28 @@ class AnimCurve "AnimCurve" (
     uniform bool weightedTangents = 0
 }
 
+class WeightMap "WeightMap" (
+    doc = "y-rig representation of a generic Weight Map."
+    inherits = </Typed>
+)
+{
+    uniform int[] pointIndices (
+        doc = """**Optional property**. Indices into the original geometry that
+            correspond to the values in *weights*. If
+            authored, the number of elements must be equal to the number of elements
+            in the *weights* array."""
+    )
+    uniform float[] weights
+}
+
+class Deformer "Deformer" (
+    doc = "y-rig representation of a deformer."
+    inherits = </Typed>
+)
+{
+    uniform string[] inputGeometries
+    uniform string[] originalGeometries
+    uniform string[] outputGeometries
+    rel weightMaps
+}
+

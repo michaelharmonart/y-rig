@@ -1,15 +1,21 @@
+from __future__ import annotations
+
+from ctypes import memmove
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+from maya import OpenMaya as om
+from maya import OpenMayaAnim as oma
 from maya import cmds
-from maya.api.OpenMaya import (
-    MFloatArray,
-    MFn,
-    MObject,
-    MPlug,
-)
+from maya.api.OpenMaya import MDagPath, MFn, MPlug
 from maya.api.OpenMayaAnim import MFnWeightGeometryFilter
+from numpy.typing import ArrayLike, NDArray
 
 from yrig.maya_api.attribute import Attribute
-from yrig.maya_api.utils import get_dag_path, get_depend_node, get_plug
-from yrig.shape import get_components_of_shape, get_shape
+from yrig.maya_api.utils import get_depend_node, get_plug
+
+if TYPE_CHECKING:
+    from pxr import Vt
 
 
 def previous_deformer_output(attr: Attribute | str) -> MPlug | None:
@@ -21,35 +27,91 @@ def previous_deformer_output(attr: Attribute | str) -> MPlug | None:
     return None
 
 
-def get_weights(deformer: str, geometry: str, components: MObject | None) -> MFloatArray:
-    deformer_mobject = get_depend_node(deformer)
-    weight_geo_filter: MFnWeightGeometryFilter = MFnWeightGeometryFilter(deformer_mobject)
-
-    shape = get_shape(geometry)
-    if shape is None:
-        raise RuntimeError(
-            f"{geometry} is not a shape node! This function expects a transform with a shape or a shape."
-        )
-    shape_path = get_dag_path(shape)
-    resolved_components = (
-        components if components is not None else get_components_of_shape(shape_path)
-    )
-    return weight_geo_filter.getWeights(shape_path, resolved_components)
+def get_path_at_index(deformer: str, index: int) -> MDagPath:
+    node = get_depend_node(deformer)
+    mfn: MFnWeightGeometryFilter = MFnWeightGeometryFilter(node)
+    path: MDagPath = mfn.getPathAtIndex(index)
+    return path
 
 
-def set_weights(
-    deformer: str, geometry: str, weights: MFloatArray, components: MObject | None
-) -> None:
-    deformer_mobject = get_depend_node(deformer)
-    weight_geo_filter: MFnWeightGeometryFilter = MFnWeightGeometryFilter(deformer_mobject)
+def _resolve_geometry_filter_options(
+    deformer: str, input: str | int
+) -> tuple[oma.MFnWeightGeometryFilter, om.MDagPath, om.MObject, int, int]:
+    selection = om.MSelectionList()
+    selection.add(deformer)
+    node = om.MObject()
+    selection.getDependNode(0, node)
+    fn = oma.MFnWeightGeometryFilter(node)
+    path = om.MDagPath()
+    if isinstance(input, int):
+        if input < 0:
+            raise ValueError("Geometry index must be nonnegative")
+        index = input
+    else:
+        selection.add(input)
+        selection.getDagPath(1, path)
+        if path.node().hasFn(om.MFn.kTransform):
+            path.extendToShape()
+        shape = path.node()
+        # Match either side of the deformer, preserving sparse logical indices.
+        for connection in range(fn.numOutputConnections()):
+            index = fn.indexForOutputConnection(connection)
+            if shape == fn.outputShapeAtIndex(index) or shape == fn.inputShapeAtIndex(index):
+                break
+        else:
+            raise ValueError(f"Geometry {input!r} is not connected to {deformer!r}")
+    fn.getPathAtIndex(index, path)
+    if not path.node().hasFn(om.MFn.kMesh):
+        raise TypeError("Geometry must resolve to a mesh shape")
+    count = om.MFnMesh(path).numVertices()
+    component_fn = om.MFnSingleIndexedComponent()
+    components = component_fn.create(om.MFn.kMeshVertComponent)
+    component_fn.setCompleteData(count)
+    return fn, path, components, index, count
 
-    shape = get_shape(geometry)
-    if shape is None:
-        raise RuntimeError(
-            f"{geometry} is not a shape node! This function expects a transform with a shape or a shape."
-        )
-    shape_path = get_dag_path(shape)
-    resolved_components = (
-        components if components is not None else get_components_of_shape(shape_path)
-    )
-    weight_geo_filter.setWeight(shape_path, resolved_components, weights)
+
+def _float_buffer(count: int) -> tuple[om.MScriptUtil, Any]:
+    util = om.MScriptUtil()
+    util.createFromList([0.0] * count, count)
+    return util, util.asFloatPtr()
+
+
+# TODO: Make sparse versions of these helpers for faster apply and smaller USD files.
+
+
+def get_weights(deformer: str, input: str | int) -> NDArray[np.float32]:
+    """Return an independent float32 array with one weight per mesh vertex.
+
+    Run on Maya's main thread. Uses native bulk copies through an API 1.0
+    transfer buffer, without Python iteration over weight values.
+    input accepts a shape/transform name or a logical deformer input index.
+    """
+    fn, _, components, index, count = _resolve_geometry_filter_options(deformer, input)
+    weights = om.MFloatArray()
+    fn.getWeights(index, components, weights)
+    if weights.length() != count:
+        raise RuntimeError("Weight count does not match the mesh vertex count")
+    result = np.empty(count, dtype=np.float32)
+    if count:
+        _util, ptr = _float_buffer(count)  # Keep the pointer's owner alive.
+        weights.get(ptr)
+        memmove(result.ctypes.data, int(ptr), result.nbytes)
+    return result
+
+
+def set_weights(deformer: str, input: str | int, weights: ArrayLike | Vt.FloatArray) -> None:
+    """Set one weight per mesh vertex using native bulk copies.
+
+    Contiguous float32 input avoids conversion. These are deformer mask
+    weights, not skin influence weights.
+
+    input accepts a shape/transform name or a logical deformer input index.
+    """
+    fn, path, components, index, count = _resolve_geometry_filter_options(deformer, input)
+    data = np.ascontiguousarray(weights, dtype=np.float32)
+    if not count:
+        return
+    _util, ptr = _float_buffer(count)  # Keep the pointer's owner alive.
+    memmove(int(ptr), data.ctypes.data, data.nbytes)
+    weights_m_array = om.MFloatArray(ptr, count)
+    fn.setWeight(path, index, components, weights_m_array)

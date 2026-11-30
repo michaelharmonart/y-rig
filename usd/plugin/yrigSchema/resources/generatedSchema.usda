@@ -40,3 +40,24 @@ class AnimCurve "AnimCurve" (
     uniform bool weightedTangents = 0
 }
 
+class WeightMap "WeightMap" (
+    customData = {
+        string userDocBrief = "y-rig representation of a generic Weight Map."
+    }
+)
+{
+    uniform float[] weights
+}
+
+class Deformer "Deformer" (
+    customData = {
+        string userDocBrief = "y-rig representation of a deformer."
+    }
+)
+{
+    uniform string[] inputGeometries
+    uniform string[] originalGeometries
+    uniform string[] outputGeometries
+    rel weightMaps
+}
+
