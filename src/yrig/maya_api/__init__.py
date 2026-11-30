@@ -13,10 +13,15 @@ Higher-level rigging helpers and general-purpose workflow logic belong in
 :mod:`yrig`.
 """
 
-from . import attribute as attribute
-from . import enum as enum
-from . import node as node
-from . import utils as utils
-from . import version as version
-from .version import MAYA_API_VERSION as MAYA_API_VERSION
-from .version import TARGET_API_VERSION as TARGET_API_VERSION
+from . import attribute, enum, node, utils, version
+from .version import MAYA_API_VERSION, TARGET_API_VERSION
+
+__all__ = [
+    "MAYA_API_VERSION",
+    "TARGET_API_VERSION",
+    "attribute",
+    "enum",
+    "node",
+    "utils",
+    "version",
+]

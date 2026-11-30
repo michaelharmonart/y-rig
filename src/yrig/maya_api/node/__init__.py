@@ -17,7 +17,7 @@ from .geometry import (
     NearestPointOnCurveNode,
     UvPinNode,
 )
-from .geometry_filter import GeometryFilter, WeightGeometryFilter
+from .geometry_filter import GeometryFilterNode, WeightGeometryFilterNode
 from .matrix import (
     AimMatrixNode,
     AxisFromMatrixNode,
@@ -93,7 +93,7 @@ __all__ = [
     "DivideNode",
     "EulerToQuatNode",
     "FourByFourMatrixNode",
-    "GeometryFilter",
+    "GeometryFilterNode",
     "InverseMatrixNode",
     "LengthNode",
     "LerpNode",
@@ -123,6 +123,6 @@ __all__ = [
     "SubtractNode",
     "SumNode",
     "UvPinNode",
-    "WeightGeometryFilter",
+    "WeightGeometryFilterNode",
     "WtAddMatrixNode",
 ]

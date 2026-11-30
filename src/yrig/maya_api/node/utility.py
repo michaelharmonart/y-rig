@@ -25,6 +25,7 @@ class AbsoluteNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = ScalarAttribute(f"{self.name}.input")
         self.output = ScalarAttribute(f"{self.name}.output")
 
@@ -38,6 +39,7 @@ class AddDLNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_1 = ScalarAttribute(f"{self.name}.input1")
         self.input_2 = ScalarAttribute(f"{self.name}.input2")
         self.output = ScalarAttribute(f"{self.name}.output")
@@ -52,6 +54,7 @@ class BlendColorsNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.color1: ColorAttribute = ColorAttribute(f"{self.name}.color1")
         self.color2: ColorAttribute = ColorAttribute(f"{self.name}.color2")
         self.output: ColorAttribute = ColorAttribute(f"{self.name}.output")
@@ -67,6 +70,7 @@ class ClampRangeNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = ScalarAttribute(f"{self.name}.input")
         self.minimum = ScalarAttribute(f"{self.name}.minimum")
         self.maximum = ScalarAttribute(f"{self.name}.maximum")
@@ -82,6 +86,7 @@ class ConditionNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.first_term = ScalarAttribute(f"{self.name}.firstTerm")
         self.second_term = ScalarAttribute(f"{self.name}.secondTerm")
         self.color_if_true = ColorAttribute(f"{self.name}.colorIfTrue")
@@ -99,6 +104,7 @@ class CosNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input: ScalarAttribute = ScalarAttribute(f"{self.name}.input")
         self.output: ScalarAttribute = ScalarAttribute(f"{self.name}.output")
 
@@ -112,6 +118,7 @@ class CrossProductNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input1 = Vector3Attribute(f"{self.name}.input1")
         self.input2 = Vector3Attribute(f"{self.name}.input2")
         self.output = Vector3Attribute(f"{self.name}.output")
@@ -126,6 +133,7 @@ class DistanceBetweenNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.point1 = Vector3Attribute(f"{self.name}.point1")
         self.point2 = Vector3Attribute(f"{self.name}.point2")
         self.input_matrix1 = MatrixAttribute(f"{self.name}.inMatrix1")
@@ -142,6 +150,7 @@ class DivideNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input1 = ScalarAttribute(f"{self.name}.input1")
         self.input2 = ScalarAttribute(f"{self.name}.input2")
         self.output = ScalarAttribute(f"{self.name}.output")
@@ -156,6 +165,7 @@ class LengthNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = Vector3Attribute(f"{self.name}.input")
         self.output = ScalarAttribute(f"{self.name}.output")
 
@@ -169,6 +179,7 @@ class LerpNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input1 = ScalarAttribute(f"{self.name}.input1")
         self.input2 = ScalarAttribute(f"{self.name}.input2")
         self.weight = ScalarAttribute(f"{self.name}.weight")
@@ -184,6 +195,7 @@ class MultiplyNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = ArrayAttribute(f"{self.name}.input", ScalarAttribute)
         self.output = ScalarAttribute(f"{self.name}.output")
 
@@ -197,6 +209,7 @@ class MultiplyDivideNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input1 = Vector3Attribute(f"{self.name}.input1")
         self.input2 = Vector3Attribute(f"{self.name}.input2")
         self.operation = EnumAttribute(f"{self.name}.operation", MultiplyDivideOperation)
@@ -212,6 +225,7 @@ class NormalizeNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = Vector3Attribute(f"{self.name}.input")
         self.output = Vector3Attribute(f"{self.name}.output")
 
@@ -225,6 +239,7 @@ class PlusMinusAverageNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_3d = ArrayAttribute(f"{self.name}.input3D", Vector3Attribute)
         self.input_2d = ArrayAttribute(f"{self.name}.input2D", Vector2Attribute)
         self.input_1d = ArrayAttribute(f"{self.name}.input1D", ScalarAttribute)
@@ -243,6 +258,7 @@ class RemapValueNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_value = ScalarAttribute(f"{self.name}.inputValue")
         self.output = ScalarAttribute(f"{self.name}.outValue")
         self.input_max = ScalarAttribute(f"{self.name}.inputMax")
@@ -260,6 +276,7 @@ class SinNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input: ScalarAttribute = ScalarAttribute(f"{self.name}.input")
         self.output: ScalarAttribute = ScalarAttribute(f"{self.name}.output")
 
@@ -273,6 +290,7 @@ class SubtractNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input1: ScalarAttribute = ScalarAttribute(f"{self.name}.input1")
         self.input2: ScalarAttribute = ScalarAttribute(f"{self.name}.input2")
         self.output: ScalarAttribute = ScalarAttribute(f"{self.name}.output")
@@ -287,5 +305,6 @@ class SumNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = ArrayAttribute(f"{self.name}.input", ScalarAttribute)
         self.output = ScalarAttribute(f"{self.name}.output")

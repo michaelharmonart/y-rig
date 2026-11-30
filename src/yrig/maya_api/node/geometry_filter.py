@@ -13,13 +13,16 @@ from yrig.maya_api.attribute import (
 from .core import Node
 
 
-class GeometryFilter(Node):
+class GeometryFilterNode(Node):
     """Maya geometryFilter node with enhanced interface."""
 
     node_type = "geometryFilter"
 
     def __init__(self, name: str = "geometryFilter") -> None:
         super().__init__(name)
+
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.block_gpu = BooleanAttribute(f"{self.name}.blockGPU")
         self.envelope = ScalarAttribute(f"{self.name}.envelope")
         self.input = ArrayAttribute(f"{self.name}.input", GeometryFilterInputAttribute)
@@ -32,11 +35,14 @@ class GeometryFilter(Node):
         self.function = Long3Attribute(f"{self.name}.function")
 
 
-class WeightGeometryFilter(GeometryFilter):
+class WeightGeometryFilterNode(GeometryFilterNode):
     node_type = "weightGeometryFilter"
 
     def __init__(self, name: str = "weightGeometryFilter") -> None:
         super().__init__(name)
+
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.weight_list = self.weight_list = ArrayAttribute(
             f"{self.name}.weightList", WeightGeometryFilterWeightListAttribute
         )

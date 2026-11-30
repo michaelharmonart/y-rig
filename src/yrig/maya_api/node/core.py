@@ -52,7 +52,6 @@ class Node(ABC):
     def __init__(self, name: str) -> None:
         """Wrap an existing node by name. Prefer .create() or .from_existing()."""
         self.name = name
-        self.message = MessageAttribute(f"{self.name}.message")
         self._setup_attributes()
 
     @classmethod
@@ -87,7 +86,8 @@ class Node(ABC):
 
     @abstractmethod
     def _setup_attributes(self) -> None:
-        """Override in subclasses to define node-specific attributes."""
+        """Set up shared attributes; subclasses should call this before their own setup."""
+        self.message = MessageAttribute(f"{self.name}.message")
 
     def delete(self) -> None:
         """Delete this node."""

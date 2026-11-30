@@ -31,6 +31,8 @@ class AnimCurveNode(Node):
     def __init__(self, name: str = "animCurve") -> None:
         super().__init__(name)
 
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = ScalarAttribute(f"{self.name}.input")
         self.output = ScalarAttribute(f"{self.name}.output")
 
@@ -70,9 +72,6 @@ class AnimCurveNode(Node):
         self.use_curve_color = BooleanAttribute(f"{self.name}.useCurveColor")
         self.weighted_tangents = BooleanAttribute(f"{self.name}.weightedTangents")
 
-    def _setup_attributes(self) -> None:
-        pass
-
 
 class AnimCurveTA(AnimCurveNode):
     node_type = "animCurveTA"
@@ -80,6 +79,8 @@ class AnimCurveTA(AnimCurveNode):
     def __init__(self, name: str = "animCurveTA") -> None:
         super().__init__(name)
 
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = TimeAttribute(f"{self.name}.input")
         self.output = DoubleAngleAttribute(f"{self.name}.output")
         self.key_time_value = ArrayAttribute(
@@ -97,6 +98,8 @@ class AnimCurveTL(AnimCurveNode):
     def __init__(self, name: str = "animCurveTL") -> None:
         super().__init__(name)
 
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = TimeAttribute(f"{self.name}.input")
         self.output = DoubleLinearAttribute(f"{self.name}.output")
         self.key_time_value = ArrayAttribute(
@@ -112,6 +115,8 @@ class AnimCurveTT(AnimCurveNode):
     def __init__(self, name: str = "animCurveTT") -> None:
         super().__init__(name)
 
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = TimeAttribute(f"{self.name}.input")
         self.output = TimeAttribute(f"{self.name}.output")
         self.key_time_value = ArrayAttribute(
@@ -127,6 +132,8 @@ class AnimCurveTU(AnimCurveNode):
     def __init__(self, name: str = "animCurveTU") -> None:
         super().__init__(name)
 
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = TimeAttribute(f"{self.name}.input")
         self.output = DoubleAttribute(attr_path=f"{self.name}.output")
         self.key_time_value = ArrayAttribute(
@@ -142,6 +149,8 @@ class AnimCurveUA(AnimCurveNode):
     def __init__(self, name: str = "animCurveUA") -> None:
         super().__init__(name)
 
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = DoubleAttribute(f"{self.name}.input")
         self.output = DoubleAngleAttribute(attr_path=f"{self.name}.output")
         self.key_time_value = ArrayAttribute(
@@ -158,6 +167,8 @@ class AnimCurveUL(AnimCurveNode):
     def __init__(self, name: str = "animCurveUL") -> None:
         super().__init__(name)
 
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = DoubleAttribute(f"{self.name}.input")
         self.output = DoubleLinearAttribute(attr_path=f"{self.name}.output")
         self.key_time_value = ArrayAttribute(
@@ -174,6 +185,8 @@ class AnimCurveUT(AnimCurveNode):
     def __init__(self, name: str = "animCurveUT") -> None:
         super().__init__(name)
 
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = DoubleAttribute(f"{self.name}.input")
         self.output = TimeAttribute(attr_path=f"{self.name}.output")
         self.key_time_value = ArrayAttribute(
@@ -188,6 +201,8 @@ class AnimCurveUU(AnimCurveNode):
     def __init__(self, name: str = "animCurveUU") -> None:
         super().__init__(name)
 
+    def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = DoubleAttribute(f"{self.name}.input")
         self.output = DoubleAttribute(f"{self.name}.output")
         self.key_time_value = ArrayAttribute(

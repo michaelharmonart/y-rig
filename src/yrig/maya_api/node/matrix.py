@@ -26,6 +26,7 @@ class AimMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_matrix = MatrixAttribute(f"{self.name}.inputMatrix")
         self.primary = AimMatrixAxisAttribute(f"{self.name}.primary")
         self.secondary = AimMatrixAxisAttribute(f"{self.name}.secondary")
@@ -44,6 +45,7 @@ class AxisFromMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = MatrixAttribute(f"{self.name}.input")
         self.axis = EnumAttribute(f"{self.name}.axis", Axis)
         self.output = Vector3Attribute(f"{self.name}.output")
@@ -58,6 +60,7 @@ class BlendMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_matrix = MatrixAttribute(f"{self.name}.inputMatrix")
         self.post_space_matrix = MatrixAttribute(f"{self.name}.postSpaceMatrix")
         self.pre_space_matrix = MatrixAttribute(f"{self.name}.preSpaceMatrix")
@@ -74,6 +77,7 @@ class ComposeMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
 
         self.input_rotate_order = EnumAttribute(f"{self.name}.inputRotateOrder", RotateOrder)
         self.input_quat = QuatAttribute(f"{self.name}.inputQuat")
@@ -93,6 +97,7 @@ class DecomposeMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_matrix = MatrixAttribute(f"{self.name}.inputMatrix")
         self.input_rotate_order = EnumAttribute(f"{self.name}.inputRotateOrder", RotateOrder)
         self.output_quat = QuatAttribute(f"{self.name}.outputQuat")
@@ -111,6 +116,7 @@ class FourByFourMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.in_00 = ScalarAttribute(f"{self.name}.in00")
         self.in_01 = ScalarAttribute(f"{self.name}.in01")
         self.in_02 = ScalarAttribute(f"{self.name}.in02")
@@ -140,6 +146,7 @@ class InverseMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_matrix = MatrixAttribute(f"{self.name}.inputMatrix")
         self.output_matrix = MatrixAttribute(f"{self.name}.outputMatrix")
 
@@ -153,6 +160,7 @@ class MultiplyPointByMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_point = Vector3Attribute(f"{self.name}.input")
         self.input_matrix = MatrixAttribute(f"{self.name}.matrix")
         self.output = Vector3Attribute(f"{self.name}.output")
@@ -167,6 +175,7 @@ class MultiplyVectorByMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_vector = Vector3Attribute(f"{self.name}.input")
         self.input_matrix = MatrixAttribute(f"{self.name}.matrix")
         self.output = Vector3Attribute(f"{self.name}.output")
@@ -181,6 +190,7 @@ class MultMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.matrix_in = ArrayAttribute(f"{self.name}.matrixIn", MatrixAttribute)
         self.matrix_sum = MatrixAttribute(f"{self.name}.matrixSum")
 
@@ -194,6 +204,7 @@ class PickMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_matrix = MatrixAttribute(f"{self.name}.inputMatrix")
         self.use_translate = BooleanAttribute(f"{self.name}.useTranslate")
         self.use_rotate = BooleanAttribute(f"{self.name}.useRotate")
@@ -211,6 +222,7 @@ class RowFromMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input = IntegerAttribute(f"{self.name}.input")
         self.matrix = MatrixAttribute(f"{self.name}.matrix")
         self.output = Vector4Attribute(f"{self.name}.output")
@@ -225,5 +237,6 @@ class WtAddMatrixNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.weight_matrix = ArrayAttribute(f"{self.name}.wtMatrix", WtMatrixAttribute)
         self.matrix_sum = MatrixAttribute(f"{self.name}.matrixSum")

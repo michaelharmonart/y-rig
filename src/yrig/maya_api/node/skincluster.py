@@ -19,10 +19,10 @@ from yrig.maya_api.enum import (
     SkinClusterWeightDistribution,
 )
 
-from .geometry_filter import WeightGeometryFilter
+from .geometry_filter import WeightGeometryFilterNode
 
 
-class SkinClusterNode(WeightGeometryFilter):
+class SkinClusterNode(WeightGeometryFilterNode):
     """Maya skinCluster node with enhanced interface."""
 
     node_type = "skinCluster"
@@ -31,6 +31,7 @@ class SkinClusterNode(WeightGeometryFilter):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.base_dirty = MessageAttribute(f"{self.name}.baseDirty")
         self.basePoints = ArrayAttribute(f"{self.name}.basePoints", GeometryAttribute)
         self.bind_method = EnumAttribute(f"{self.name}.bindMethod", SkinClusterBindMethod)

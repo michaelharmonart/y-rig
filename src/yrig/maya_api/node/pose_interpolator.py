@@ -23,6 +23,7 @@ class PoseInterpolatorNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.allow_negative_weights = BooleanAttribute(f"{self.name}.allowNegativeWeights")
         self.display_output = BooleanAttribute(f"{self.name}.displayOutput")
         self.display_spacing = DoubleAttribute(f"{self.name}.displaySpacing")
@@ -51,6 +52,7 @@ class PoseInterpolatorManagerNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.pose_interpolator_directory = ArrayAttribute(
             f"{self.name}.poseInterpolatorDirectory", PoseInterpolatorDirectoryAttribute
         )

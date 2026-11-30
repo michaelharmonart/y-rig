@@ -16,10 +16,10 @@ from yrig.maya_api.attribute import (
 from yrig.maya_api.enum import BlendShapeDeformationOrder, BlendShapeOrigin
 
 from .core import Node
-from .geometry_filter import WeightGeometryFilter
+from .geometry_filter import WeightGeometryFilterNode
 
 
-class BlendShapeNode(WeightGeometryFilter):
+class BlendShapeNode(WeightGeometryFilterNode):
     """Maya blendShape node with enhanced interface."""
 
     node_type = "blendShape"
@@ -28,6 +28,7 @@ class BlendShapeNode(WeightGeometryFilter):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.base_origin = Vector3Attribute(f"{self.name}.baseOrigin")
         self.deformation_order = EnumAttribute(
             f"{self.name}.deformationOrder", BlendShapeDeformationOrder
@@ -62,6 +63,7 @@ class ShapeEditorManagerNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.blend_shape_directory = ArrayAttribute(
             f"{self.name}.blendShapeDirectory", ShapeEditorManagerDirectoryAttribute
         )

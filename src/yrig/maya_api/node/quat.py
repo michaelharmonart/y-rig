@@ -14,6 +14,7 @@ class EulerToQuatNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.output_quat = QuatAttribute(f"{self.name}.outputQuat")
         self.input_rotate_order = EnumAttribute(f"{self.name}.inputRotateOrder", RotateOrder)
         self.input_rotate = Vector3Attribute(f"{self.name}.inputRotate")
@@ -29,6 +30,7 @@ class QuatInvertNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_quat = QuatAttribute(f"{self.name}.inputQuat")
         self.output_quat = QuatAttribute(f"{self.name}.outputQuat")
 
@@ -43,6 +45,7 @@ class QuatNormalizeNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_quat = QuatAttribute(f"{self.name}.inputQuat")
         self.output_quat = QuatAttribute(f"{self.name}.outputQuat")
 
@@ -57,6 +60,7 @@ class QuatProdNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input1_quat = QuatAttribute(f"{self.name}.input1Quat")
         self.input2_quat = QuatAttribute(f"{self.name}.input2Quat")
         self.output_quat = QuatAttribute(f"{self.name}.outputQuat")
@@ -72,6 +76,7 @@ class QuatSlerpNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input1_quat = QuatAttribute(f"{self.name}.input1Quat")
         self.input2_quat = QuatAttribute(f"{self.name}.input2Quat")
         self.input_t = ScalarAttribute(f"{self.name}.inputT")
@@ -87,6 +92,7 @@ class QuatToEulerNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_quat = QuatAttribute(f"{self.name}.inputQuat")
         self.input_rotate_order = EnumAttribute(f"{self.name}.inputRotateOrder", RotateOrder)
         self.output_rotate = Vector3Attribute(f"{self.name}.outputRotate")

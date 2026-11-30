@@ -34,6 +34,7 @@ class ClosestPointOnSurfaceNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_surface = NurbsSurfaceAttribute(f"{self.name}.inputSurface")
         self.in_position = Vector3Attribute(f"{self.name}.inPosition")
         self.result = ClosestPointOnSurfaceResultAttribute(f"{self.name}.result")
@@ -48,6 +49,7 @@ class CurveInfoNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.input_curve = NurbsCurveAttribute(f"{self.name}.inputCurve")
         self.arc_length = ScalarAttribute(f"{self.name}.arcLength")
         self.control_points = ArrayAttribute(f"{self.name}.controlPoints", ScalarAttribute)
@@ -64,6 +66,7 @@ class MotionPathNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
 
         self.geometry_path = NurbsCurveAttribute(f"{self.name}.geometryPath")
         self.rotate_order = EnumAttribute(f"{self.name}.rotateOrder", RotateOrder)
@@ -102,6 +105,7 @@ class NearestPointOnCurveNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
 
         self.input_curve = NurbsCurveAttribute(f"{self.name}.inputCurve")
         self.in_position = Vector3Attribute(f"{self.name}.inPosition")
@@ -117,6 +121,7 @@ class UvPinNode(Node):
         super().__init__(name)
 
     def _setup_attributes(self) -> None:
+        super()._setup_attributes()
         self.original_geometry = GeometryAttribute(f"{self.name}.originalGeometry")
         self.deformed_geometry = GeometryAttribute(f"{self.name}.deformedGeometry")
 
