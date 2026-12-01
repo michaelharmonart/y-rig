@@ -22,7 +22,8 @@ def previous_deformer_output(attr: Attribute | str) -> MPlug | None:
     chain = cmds.geometryAttrInfo(str(attr), outputPlugChain=True) or []
     for name in reversed(chain):
         plug = get_plug(name)
-        if plug.node().hasFn(MFn.kGeometryFilt):
+        node = plug.node()
+        if node.hasFn(MFn.kGeometryFilt):
             return plug
     return None
 
@@ -65,12 +66,9 @@ def _resolve_geometry_filter_options(
         else:
             raise ValueError(f"Geometry {input!r} is not connected to {deformer!r}")
     fn.getPathAtIndex(index, path)
-    if not path.node().hasFn(om.MFn.kMesh):
-        raise TypeError("Geometry must resolve to a mesh shape")
-    count = om.MFnMesh(path).numVertices()
-    component_fn = om.MFnSingleIndexedComponent()
-    components = component_fn.create(om.MFn.kMeshVertComponent)
-    component_fn.setCompleteData(count)
+    components = fn.getComponentAtIndex(index)
+    # Let Maya handle component types, membership and periodic CV overlap.
+    count = om.MItGeometry(path, components).exactCount()
     return fn, path, components, index, count
 
 
@@ -81,17 +79,19 @@ def _float_buffer(count: int) -> tuple[om.MScriptUtil, Any]:
 
 
 def get_weights(deformer: str, input: str | int) -> NDArray[np.float32]:
-    """Return an independent float32 array with one weight per mesh vertex.
+    """Return an independent float32 array with one weight per deformed component.
 
     Run on Maya's main thread. Uses native bulk copies through an API 1.0
     transfer buffer, without Python iteration over weight values.
     input accepts a shape/transform name or a logical deformer input index.
+    Weights follow Maya's component iteration order for the deformer membership,
+    supporting meshes, curves, surfaces and lattices.
     """
     fn, _, components, index, count = _resolve_geometry_filter_options(deformer, input)
     weights = om.MFloatArray()
     fn.getWeights(index, components, weights)
     if weights.length() != count:
-        raise RuntimeError("Weight count does not match the mesh vertex count")
+        raise RuntimeError("Weight count does not match the deformed component count")
     result = np.empty(count, dtype=np.float32)
     if count:
         _util, ptr = _float_buffer(count)  # Keep the pointer's owner alive.
@@ -101,15 +101,19 @@ def get_weights(deformer: str, input: str | int) -> NDArray[np.float32]:
 
 
 def set_weights(deformer: str, input: str | int, weights: ArrayLike | Vt.FloatArray) -> None:
-    """Set one weight per mesh vertex using native bulk copies.
+    """Set one weight per deformed component using native bulk copies.
 
+    Supply a one-dimensional array in the same component order as get_weights.
     Contiguous float32 input avoids conversion. These are deformer mask
     weights, not skin influence weights.
 
     input accepts a shape/transform name or a logical deformer input index.
+
     """
     fn, path, components, index, count = _resolve_geometry_filter_options(deformer, input)
     data = np.ascontiguousarray(weights, dtype=np.float32)
+    if data.ndim != 1 or data.size != count:
+        raise ValueError(f"Expected a one-dimensional array of {count} weights, got {data.shape}")
     if not count:
         return
     _util, ptr = _float_buffer(count)  # Keep the pointer's owner alive.
