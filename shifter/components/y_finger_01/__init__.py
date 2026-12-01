@@ -118,13 +118,13 @@ class Component(component.Main):
                         continue
 
                     if i == 0:
-                        pm.connectAttr(  # ty: ignore[unresolved-attribute]
+                        pm.connectAttr(  # ty: ignore[missing-attribute]
                             roll_ctl.attr("rotate"),
                             roll_group.attr("rotate"),
                             force=True,
                         )
                     else:
-                        pm.connectAttr(  # ty: ignore[unresolved-attribute]
+                        pm.connectAttr(  # ty: ignore[missing-attribute]
                             roll_ctl.attr("rotateZ"),
                             roll_group.attr("rotateZ"),
                             force=True,
@@ -133,7 +133,7 @@ class Component(component.Main):
                     first_thumb = self.roll_offsets[0]
                     pm.disconnectAttr(f"{first_thumb}.rotate")
                     last_thumb = self.roll_offsets[2]
-                    pm.connectAttr(roll_ctl.attr("rotateZ"), f"{last_thumb}.rotateZ")  # ty: ignore[unresolved-attribute]
+                    pm.connectAttr(roll_ctl.attr("rotateZ"), f"{last_thumb}.rotateZ")  # ty: ignore[missing-attribute]
 
                 # pm.orientConstraint(roll_ctl, base_ctl, maintainOffset=False)
 
