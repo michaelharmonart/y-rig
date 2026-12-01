@@ -38,8 +38,12 @@ def _resolve_geometry_filter_options(
     deformer: str, input: str | int
 ) -> tuple[oma.MFnWeightGeometryFilter, om.MDagPath, om.MObject, int, int]:
     selection = om.MSelectionList()
-    selection.add(deformer)
-    node = om.MObject()
+    try:
+        selection.add(deformer)
+        node = om.MObject()
+    except RuntimeError as exc:
+        raise RuntimeError(f"Couldn't resolve an MObject for {deformer}") from exc
+
     selection.getDependNode(0, node)
     fn = oma.MFnWeightGeometryFilter(node)
     path = om.MDagPath()

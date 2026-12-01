@@ -1,7 +1,8 @@
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from maya import cmds
 from pxr import Sdf, Usd
 
 from yrig.deformer.serialize.apply import apply_deformer_weights_from_prim
@@ -41,7 +42,10 @@ def _is_deformer_prim(prim: Usd.Prim) -> bool:
 
 
 def import_deformer_weights_layer(
-    layer_paths: Path | Iterable[Path], root_paths: Iterable[Sdf.Path] | Sdf.Path | None = None
+    layer_paths: Path | Iterable[Path],
+    root_paths: Iterable[Sdf.Path] | Sdf.Path | None = None,
+    *,
+    map_path_to_deformer: Callable[[Sdf.Path], str] | None = None,
 ) -> None:
     if root_paths is None:
         resolved_root_paths = [Sdf.Path.absoluteRootPath]
@@ -50,10 +54,16 @@ def import_deformer_weights_layer(
     else:
         resolved_root_paths = root_paths
     stage = compose_layers(layer_paths)
-    root_prims = [stage.GetPrimAtPath(root) for root in resolved_root_paths]
+    root_prims = {stage.GetPrimAtPath(root) for root in resolved_root_paths}
     selected_prims = {prim for root in root_prims for prim in Usd.PrimRange(root)}
     deformer_prims = {prim for prim in selected_prims if _is_deformer_prim(prim)}
     for deformer_prim in deformer_prims:
-        deformer = deformer_prim.GetName()
+        deformer = (
+            map_path_to_deformer(deformer_prim.GetPath())
+            if map_path_to_deformer is not None
+            else deformer_prim.GetName()
+        )
+        if not cmds.objExists(deformer):
+            raise RuntimeError(f"No deformer could be found in the scene for {deformer_prim}")
         apply_deformer_weights_from_prim(stage, deformer_prim, deformer)
     log.info(f"Deformer weight data imported from {layer_paths}")
