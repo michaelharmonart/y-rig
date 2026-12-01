@@ -2,6 +2,8 @@ import logging
 from collections.abc import Iterable
 from pathlib import Path
 
+from pxr import Sdf, Usd
+
 from yrig.deformer.serialize.apply import apply_deformer_weights_from_prim
 from yrig.deformer.serialize.get import get_deformer_weights_data
 from yrig.io import confirm_overwrite
@@ -34,9 +36,24 @@ def export_deformer_weights_layer(
     return True
 
 
-def import_deformer_weights_layer(deformer: str, layer_paths: Path | Iterable[Path]) -> None:
+def _is_deformer_prim(prim: Usd.Prim) -> bool:
+    return (prim.GetTypeName() == "Deformer") or prim.IsA("Deformer")
+
+
+def import_deformer_weights_layer(
+    layer_paths: Path | Iterable[Path], root_paths: Iterable[Sdf.Path] | Sdf.Path | None = None
+) -> None:
+    if root_paths is None:
+        resolved_root_paths = [Sdf.Path.absoluteRootPath]
+    elif isinstance(root_paths, Sdf.Path):
+        resolved_root_paths = [root_paths]
+    else:
+        resolved_root_paths = root_paths
     stage = compose_layers(layer_paths)
-    for prim in stage.Traverse():
-        if (prim.GetTypeName() == "Deformer") or prim.IsA("Deformer"):
-            apply_deformer_weights_from_prim(stage, prim, deformer)
+    root_prims = [stage.GetPrimAtPath(root) for root in resolved_root_paths]
+    selected_prims = {prim for root in root_prims for prim in Usd.PrimRange(root)}
+    deformer_prims = {prim for prim in selected_prims if _is_deformer_prim(prim)}
+    for deformer_prim in deformer_prims:
+        deformer = deformer_prim.GetName()
+        apply_deformer_weights_from_prim(stage, deformer_prim, deformer)
     log.info(f"Deformer weight data imported from {layer_paths}")
