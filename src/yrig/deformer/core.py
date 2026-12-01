@@ -67,6 +67,12 @@ def _resolve_geometry_filter_options(
             raise ValueError(f"Geometry {input!r} is not connected to {deformer!r}")
     fn.getPathAtIndex(index, path)
     components = fn.getComponentAtIndex(index)
+    if components.isNull():
+        # Null means whole-object membership, but the weight API requires an
+        # explicit component. Resolve all components from the input geometry.
+        input_plug = fn.findPlug("input", False).elementByLogicalIndex(index)
+        geometry_data = input_plug.child(fn.attribute("inputGeometry")).asMObject()
+        components = om.MFnGeometryData(geometry_data).resolveComponentTagExpression("*")
     # Let Maya handle component types, membership and periodic CV overlap.
     count = om.MItGeometry(path, components).exactCount()
     return fn, path, components, index, count
