@@ -4,7 +4,7 @@ from maya import cmds
 
 from yrig.component.workshop_modules.guide.core import SplineGuideInfo
 from yrig.component.workshop_modules.guide.curve import GuideCurve, get_curve_point_matrix
-from yrig.component.workshop_modules.module_utils import (
+from yrig.component.workshop_modules.module_shared import (
     create_module_switch,
     module_prep,
     module_space,

@@ -14,7 +14,7 @@ from maya.api.OpenMaya import (
 
 from yrig.component.workshop_modules.guide.core import GuideInfo
 from yrig.component.workshop_modules.guide.curve import get_curve_point_matrix
-from yrig.component.workshop_modules.module_utils import module_space
+from yrig.component.workshop_modules.module_shared import module_space
 from yrig.control import Control, create_control, set_override_color
 from yrig.joint import create_joint
 from yrig.skin.split.tag import tag_for_weight_split

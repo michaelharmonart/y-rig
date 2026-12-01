@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 from maya import cmds
@@ -10,6 +11,7 @@ from maya.api.OpenMaya import (
     MSpace,
     MTransformationMatrix,
 )
+from maya.OpenMaya import MEulerRotation, MVector
 
 from yrig.maya_api.attribute import MatrixAttribute, ScalarAttribute
 from yrig.maya_api.node import ConditionNode, DistanceBetweenNode, SubtractNode
@@ -426,3 +428,52 @@ def create_space_switch(
         condition.out_color.r.connect_to(f"{parent_constraint}.{weight_attr}")
 
     return parent_constraint
+
+
+def get_distance_between(obj_a: str, obj_b: str, world_space: bool = True) -> float:
+    p1 = get_position(obj_a, world_space)
+    p2 = get_position(obj_b, world_space)
+
+    return p1.distanceTo(p2)
+
+
+def get_plane_normal(start: str, mid: str, end: str) -> MVector:
+    p1 = get_position(start)
+    p2 = get_position(mid)
+    p3 = get_position(end)
+
+    v1 = p2 - p1
+    v2 = p3 - p2
+
+    normal = v1 ^ v2
+    normal.normalize()
+
+    return normal
+
+
+def convert_to_matrix(
+    pos: tuple[float, float, float] = (0, 0, 0),
+    rot: tuple[float, float, float] = (0, 0, 0),
+    scale: tuple[float, float, float] = (1, 1, 1),
+) -> MMatrix:
+    """
+    Build an MMatrix from translation, rotation, and scale.
+    """
+
+    m = MTransformationMatrix()
+
+    # Translation
+    m.setTranslation(MVector(*pos), MSpace.kWorld)
+
+    # Rotation (Euler degrees → radians internally handled by API)
+    euler = MEulerRotation(
+        math.radians(rot[0]),
+        math.radians(rot[1]),
+        math.radians(rot[2]),
+    )
+    m.setRotation(euler)
+
+    # Scale
+    m.setScale(scale, MSpace.kWorld)
+
+    return m.asMatrix()
