@@ -1,16 +1,16 @@
 from dataclasses import dataclass
 
-import maya.cmds as cmds
-from maya.api.OpenMaya import MPoint, MMatrix
+from maya import cmds
+from maya.api.OpenMaya import MMatrix, MPoint, MVector
 
-from yrig.control import create_control, Control
+from yrig.control import Control, create_control
 from yrig.joint import create_joint
-from yrig.skin.split.tag import tag_for_weight_split
-from .guide.core import create_guide_from_position
-from yrig.name import get_side
-from yrig.transform.quat import twist_extract_quat
 from yrig.maya_api.node import QuatToEulerNode
-from maya.api.OpenMaya import MVector
+from yrig.name import get_side
+from yrig.skin.split.tag import tag_for_weight_split
+from yrig.transform.quat import twist_extract_quat
+
+from .guide.core import create_guide_from_position
 
 
 @dataclass
