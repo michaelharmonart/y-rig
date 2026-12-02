@@ -109,9 +109,9 @@ def create_connection_curve(
     # Display
     # --------------------------------------------------
 
-    cmds.setAttr(f"{shape}.overrideEnabled", 1)
+    cmds.setAttr(f"{shape}.overrideEnabled", 1)  # type:ignore
 
     # Reference: visible but not selectable.
-    cmds.setAttr(f"{shape}.overrideDisplayType", 1)
+    cmds.setAttr(f"{shape}.overrideDisplayType", 1)  # type:ignore
 
     return curve
