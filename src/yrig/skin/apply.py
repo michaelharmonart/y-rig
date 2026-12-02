@@ -80,6 +80,7 @@ def skin_and_apply_weights(
     filepath: Path,
     geometry: str,
     *,
+    name: str | None = None,
     error_on_topology_change: bool = True,
     influence_map: Callable[[str], str] | None = None,
 ) -> SkinClusterNode:
@@ -92,7 +93,7 @@ def skin_and_apply_weights(
 
     if skin_bind_data is not None:
         skin_cluster = skin_geometry_from_bind_data(
-            geometry, skin_bind_data, influence_map=influence_map
+            geometry, skin_bind_data, influence_map=influence_map, name=name
         )
     else:
         valid_influences = _validate_influences(
@@ -100,7 +101,7 @@ def skin_and_apply_weights(
             geometry,
             influence_map=influence_map,
         )
-        skin_cluster = skin_geometry(valid_influences, geometry)
+        skin_cluster = skin_geometry(valid_influences, geometry, name=name)
     apply_skin_weight_data(skin_weight_data, geometry, influence_map=influence_map)
 
     log.info(f"Loaded yskin file for {geometry} from {filepath}")
@@ -128,7 +129,7 @@ def apply_ng_data(filepath: Path, mesh: str) -> None:
 
 
 def skin_and_apply_ng_weights(
-    filepath: Path, mesh: str, *, error_on_topology_change: bool = True
+    filepath: Path, mesh: str, *, name: str | None = None, error_on_topology_change: bool = True
 ) -> SkinClusterNode:
     """
     Skin geometry using influences from an ngSkinTools file and apply weights.
@@ -138,7 +139,7 @@ def skin_and_apply_ng_weights(
     skin_bind_data = _get_bind_data(filepath)
     _validate_topology(mesh, skin_bind_data, error_on_topology_change)
     if skin_bind_data is not None:
-        skin_cluster = skin_geometry_from_bind_data(mesh, skin_bind_data)
+        skin_cluster = skin_geometry_from_bind_data(mesh, skin_bind_data, name=name)
     else:
         influence_paths = get_influences_from_ng_skin_weights(filepath)
         influence_names = [get_short_name(path) for path in influence_paths]
@@ -148,7 +149,7 @@ def skin_and_apply_ng_weights(
             mesh,
         )
 
-        skin_cluster = skin_geometry(valid_influences, mesh)
+        skin_cluster = skin_geometry(valid_influences, mesh, name=name)
         log.info(f"Skinned {mesh} to {format_item_count(len(valid_influences), 'joint')}")
 
     apply_ng_skin_weights(filepath, mesh)
@@ -211,9 +212,10 @@ def skin_and_apply_weights_from_directories(
     geometry: Sequence[str],
     *,
     skip_skinned_geometry: bool = True,
+    error_on_topology_change: bool = True,
     fallback_skinning: Callable[[str], str] | None = None,
     geo_to_filename: Callable[[str], str] | None = None,
-    error_on_topology_change: bool = True,
+    geo_to_skincluster: Callable[[str], str] | None = None,
 ) -> dict[str, SkinClusterNode]:
     """
     Skin geometry and apply saved weights from one or more directories.
@@ -241,18 +243,27 @@ def skin_and_apply_weights_from_directories(
                 skinned: bool = False
                 for directory in directories:
                     geo_mapped_file = geo_to_filename(geo) if geo_to_filename is not None else geo
+                    skin_cluster_name = (
+                        geo_to_skincluster(geo) if geo_to_skincluster is not None else None
+                    )
                     ng_skin_filepath: Path = directory / f"{geo_mapped_file}.json"
                     yskin_filepath: Path = directory / f"{geo_mapped_file}.yskin"
                     if ng_skin_filepath.exists():
                         skin_cluster = skin_and_apply_ng_weights(
-                            ng_skin_filepath, geo, error_on_topology_change=error_on_topology_change
+                            ng_skin_filepath,
+                            geo,
+                            error_on_topology_change=error_on_topology_change,
+                            name=skin_cluster_name,
                         )
                         geo_skin_clusters[geo] = skin_cluster
                         skinned = True
                         break
                     elif yskin_filepath.exists():
                         skin_cluster = skin_and_apply_weights(
-                            yskin_filepath, geo, error_on_topology_change=error_on_topology_change
+                            yskin_filepath,
+                            geo,
+                            error_on_topology_change=error_on_topology_change,
+                            name=skin_cluster_name,
                         )
                         geo_skin_clusters[geo] = skin_cluster
                         skinned = True

@@ -141,6 +141,7 @@ def skin_geometry_from_bind_data(
     data: SkinBindData,
     skip_missing_influences: bool = True,
     *,
+    name: str | None = None,
     influence_map: Callable[[str], str] | None = None,
 ) -> SkinClusterNode:
     valid_influences = _validate_influences(
@@ -152,7 +153,7 @@ def skin_geometry_from_bind_data(
     return skin_geometry(
         bind_joints=valid_influences,
         geometry=geometry,
-        name=data.name,
+        name=name if name is not None else data.name,
         dual_quaternion=data.skinning_method
         in {SkinClusterSkinningMethod.DUAL_QUATERNION, SkinClusterSkinningMethod.WEIGHT_BLENDED},
         weight_blend=data.skinning_method == SkinClusterSkinningMethod.WEIGHT_BLENDED,
