@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from maya import cmds
 
 from yrig.control.core import Control
+from yrig.maya_api.node import ReverseNode
 from yrig.transform.utils import create_space_switch, create_transform
 
 
@@ -321,3 +322,70 @@ def create_module_switch(
             )
 
     return switch_attr
+
+
+def fkik_switch(
+    controls: list | None,
+    node_attr: str,
+    descriptor: str,
+    fk_grp: str,
+    ik_grp: str,
+    fk_joints: list,
+    ik_joints: list,
+    switch_joints: list,
+    connect_switch_attr: str | None = None,
+) -> str:
+    if connect_switch_attr:
+        fk_ik_switch = connect_switch_attr
+    else:
+        cmds.addAttr(
+            node_attr,
+            longName="fk_ik_switch",
+            attributeType="double",
+            defaultValue=1,
+            maxValue=1,
+            minValue=0,
+            keyable=True,
+        )
+        fk_ik_switch = f"{node_attr}.fk_ik_switch"
+    rev = ReverseNode.create(name=f"{descriptor}_FKIK_rev")
+    rev.input.x.connect_from(fk_ik_switch)
+    rev.output.x.connect_to(f"{ik_grp}.visibility")
+    cmds.connectAttr(fk_ik_switch, f"{fk_grp}.visibility")
+    for i, jnt in enumerate(switch_joints):
+        parent_con = cmds.parentConstraint(  # type:ignore
+            fk_joints[i],
+            ik_joints[i],
+            jnt,
+            maintainOffset=True,
+        )[0]
+
+        weights = cmds.parentConstraint(
+            parent_con,
+            query=True,
+            weightAliasList=True,
+        )
+
+        cmds.connectAttr(fk_ik_switch, f"{parent_con}.{weights[0]}")  # type:ignore
+        cmds.connectAttr(rev.output.x, f"{parent_con}.{weights[1]}")  # type:ignore
+    if controls:
+        for control in controls:
+            node = control.ctrl if isinstance(control, Control) else control
+
+            """print(
+                f"FKIK DEBUG: control={control!r}, "
+                f"node={node!r}, "
+                f"type={type(node)}, "
+                f"exists={cmds.objExists(node) if isinstance(node, str) else False}"
+            )"""
+
+            if not isinstance(node, str) or not cmds.objExists(node):
+                raise RuntimeError(f"Invalid FK/IK control: {node!r} (original: {control!r})")
+
+            cmds.addAttr(
+                node,
+                longName="FKIK_Switch",
+                proxy=fk_ik_switch,
+            )
+
+    return fk_ik_switch

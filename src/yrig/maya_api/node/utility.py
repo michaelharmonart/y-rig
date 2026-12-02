@@ -251,6 +251,19 @@ class RemapValueNode(Node):
         self.output_min = ScalarAttribute(f"{self.name}.outputMin")
 
 
+class ReverseNode(Node):
+    """Maya reverse node with enhanced interface."""
+
+    node_type = "reverse"
+
+    def __init__(self, name: str = "reverse") -> None:
+        super().__init__(name)
+
+    def _setup_attributes(self) -> None:
+        self.input = Vector3Attribute(f"{self.name}.input")
+        self.output = Vector3Attribute(f"{self.name}.output")
+
+
 class SinNode(Node):
     """Maya sin node with enhanced interface."""
 
