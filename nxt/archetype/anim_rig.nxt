@@ -505,6 +505,7 @@
                 "delete_guides",
                 "hide_joints",
                 "model_override",
+                "hide_history",
                 "prune",
                 "metadata",
                 "lock_attrs",
@@ -522,6 +523,19 @@
                 "guides_group = \"${guides_group}\"",
                 "if cmds.objExists(guides_group):",
                 "    cmds.delete(guides_group)"
+            ]
+        },
+        "/finalize/hide_history": {
+            "code": [
+                "if not ${dev_build}:",
+                "    default_nodes = getattr(STAGE, \"default_nodes\", {})",
+                "    scene_nodes = set(cmds.ls(dependencyNodes=True))",
+                "    rig_nodes = scene_nodes - default_nodes",
+                "    for node in rig_nodes:",
+                "        if cmds.objectType(node, isAType=\"geometryFilter\"):",
+                "            # I feel like it's nice to be able to see the deformers on a geometry for shot work.",
+                "            continue",
+                "        cmds.setAttr(f\"{node}.isHistoricallyInteresting\", 0)"
             ]
         },
         "/finalize/hide_joints": {
