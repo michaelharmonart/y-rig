@@ -41,8 +41,8 @@
                 95.12116921241874
             ],
             "/def_layer": [
-                -840.0,
-                -80.0
+                120.0,
+                -480.0
             ],
             "/finalize": [
                 600.0,
@@ -64,10 +64,6 @@
                 -414.87530251227207,
                 -11.02092554557493
             ],
-            "/node": [
-                372.3757491458175,
-                382.71951995542355
-            ],
             "/psd_import": [
                 120.0,
                 -300.0
@@ -79,6 +75,10 @@
             "/psd_layer": [
                 120.0,
                 -360.0
+            ],
+            "/rbf": [
+                280,
+                20
             ],
             "/rbf_io": [
                 -2900.0,
@@ -178,6 +178,7 @@
             "/setup/root": false,
             "/shape_io": true,
             "/skin_data_io": true,
+            "/skin_geometry": true,
             "/tools_window/tools/control_shapes": true,
             "/tools_window/tools/control_shapes/control_shapes_io": true,
             "/tools_window/tools/control_shapes/control_shapes_io/export": true,
@@ -241,10 +242,16 @@
             ]
         },
         "/apply/deformation/main": {
+            "instance": "/def_layer",
             "child_order": [
                 "skin",
                 "psd"
-            ]
+            ],
+            "attrs": {
+                "final_def_layer": {
+                    "value": "True"
+                }
+            }
         },
         "/apply/deformation/main/psd": {
             "instance": "/psd_layer"
@@ -498,6 +505,38 @@
                     "value": "-1"
                 }
             }
+        },
+        "/def_layer": {
+            "attrs": {
+                "create_def_layer_group": {
+                    "type": "raw",
+                    "value": "not ${final_def_layer}"
+                },
+                "def_layer_group": {
+                    "type": "raw",
+                    "value": "${def_layer_name}_setup"
+                },
+                "def_layer_group_parent": {
+                    "type": "raw",
+                    "value": "${/setup/root/deformation.def_layers_group}"
+                },
+                "def_layer_name": {
+                    "type": "raw",
+                    "value": "main"
+                },
+                "final_def_layer": {
+                    "type": "bool",
+                    "value": "False"
+                }
+            },
+            "code": [
+                "if ${create_def_layer_group}:",
+                "    self.def_layer_group = yrig.transform.create_transform(",
+                "        \"${def_layer_group}\", ",
+                "        parent=\"${def_layer_group_parent}\",",
+                "    )",
+                "    cmds.hide(self.def_layer_group)"
+            ]
         },
         "/finalize": {
             "execute_in": "/apply",
@@ -802,7 +841,7 @@
                 },
                 "rbf_group": {
                     "type": "raw",
-                    "value": "${/setup/root/deformation/rbf.rbf_group}"
+                    "value": "${/setup/root/rbf.rbf_group}"
                 }
             },
             "code": [
@@ -1012,7 +1051,8 @@
                 "guides",
                 "controls",
                 "deformation",
-                "logic"
+                "logic",
+                "rbf"
             ],
             "attrs": {
                 "anim_publish_set": {
@@ -1056,10 +1096,13 @@
         "/setup/root/deformation": {
             "child_order": [
                 "static_joint",
-                "main",
-                "rbf"
+                "main"
             ],
             "attrs": {
+                "def_layers_group": {
+                    "type": "raw",
+                    "value": "setup"
+                },
                 "def_set": {
                     "type": "raw",
                     "value": "def_grp"
@@ -1077,7 +1120,11 @@
                 "joint_group = \"${joint_group}\"",
                 "if not cmds.objExists(joint_group):",
                 "    yrig.transform.create_transform(joint_group, parent=\"${rig_root}\")",
-                "yrig.sets.add_set(\"${def_set}\", parent=\"${rig_set}\")"
+                "yrig.sets.add_set(\"${def_set}\", parent=\"${rig_set}\")",
+                "",
+                "if not cmds.objExists(\"${def_layers_group}\"):",
+                "    group = yrig.transform.create_transform(\"${def_layers_group}\", parent=\"${rig_root}\")",
+                "    self.def_layers_group = group"
             ]
         },
         "/setup/root/deformation/main": {
@@ -1118,17 +1165,6 @@
             },
             "code": [
                 "yrig.sets.add_to_set(\"${model_set}\", \"${skin_set}\", parent=\"${def_layer_set}\")"
-            ]
-        },
-        "/setup/root/deformation/rbf": {
-            "attrs": {
-                "rbf_group": {
-                    "type": "raw",
-                    "value": "rbf"
-                }
-            },
-            "code": [
-                "yrig.transform.create_transform(name=\"${rbf_group}\", parent=\"${rig_root}\")"
             ]
         },
         "/setup/root/deformation/static_joint": {
@@ -1240,6 +1276,17 @@
             "code": [
                 "for geo in ${smooth_geo}:",
                 "    yrig.shape.set_smooth_preview(geo)"
+            ]
+        },
+        "/setup/root/rbf": {
+            "attrs": {
+                "rbf_group": {
+                    "type": "raw",
+                    "value": "rbf"
+                }
+            },
+            "code": [
+                "yrig.transform.create_transform(name=\"${rbf_group}\", parent=\"${rig_root}\")"
             ]
         },
         "/setup/root/trs": {
@@ -1392,9 +1439,22 @@
             ]
         },
         "/skin_geometry": {
+            "child_order": [
+                "viz_shape"
+            ],
             "attrs": {
                 "error_on_topology_change": {
                     "value": "not ${dev_build}"
+                },
+                "local_bind": {
+                    "value": "${final_def_layer}"
+                }
+            }
+        },
+        "/skin_geometry/viz_shape": {
+            "attrs": {
+                "create_viz_shape": {
+                    "value": "not ${final_def_layer}"
                 }
             }
         },

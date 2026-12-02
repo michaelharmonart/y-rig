@@ -24,6 +24,9 @@
         "/": {},
         "/skin_geometry": {
             "instance": "",
+            "child_order": [
+                "viz_shape"
+            ],
             "attrs": {
                 "allow_topology_change": {
                     "type": "bool",
@@ -34,6 +37,12 @@
                     "type": "bool",
                     "value": "True"
                 },
+                "created_skin_clusters": {
+                    "comment": "Mapping of geo to the skin cluster created for it.",
+                    "type": "dict",
+                    "value": "{}"
+                },
+                "def_layer_name": {},
                 "def_set": {
                     "comment": "The joints in this set will be what are used for fallback/default skinning.",
                     "type": "raw",
@@ -49,6 +58,9 @@
                     "type": "bool",
                     "value": "True"
                 },
+                "final_def_layer": {
+                    "type": "raw"
+                },
                 "geo_list": {
                     "comment": "Geometry will be skinned to the geometry in this list if defined. Otherwise it will skin to the geometry in the geo_set",
                     "type": "NoneType",
@@ -58,6 +70,10 @@
                     "comment": "Geometry will be skinned to the geometry in this set unless there's a manually defined geo_list,",
                     "type": "raw",
                     "value": "skin_grp"
+                },
+                "local_bind": {
+                    "type": "bool",
+                    "value": "True"
                 },
                 "resolved_skin_directories": {
                     "comment": "Don't override this. This resolves the historical values of the skin_directory attribute to check through each for skinning files.",
@@ -73,6 +89,10 @@
                     "comment": "Geometry in this collection will not be skinned even if fallback skinning is enabled.",
                     "type": "list",
                     "value": "[]"
+                },
+                "skip_skinned": {
+                    "type": "bool",
+                    "value": "False"
                 },
                 "strip_suffix": {
                     "comment": "If set, the suffix will be striiped from geo names when searching for the skin files."
@@ -98,9 +118,14 @@
                 "    return str(skin_cluster)",
                 "",
                 "strip_suffix = \"${strip_suffix}\"",
-                "def _geo_to_filename(geometry: str):",
+                "def _geo_to_filename(geometry: str) -> str:",
                 "    return geometry.removesuffix(strip_suffix)",
-                "",
+                "    ",
+                "def _geo_to_skin_cluster(geometry: str) -> str:",
+                "    if \"${def_layer_name}\" != \"main\":",
+                "        return f\"{geometry}_${def_layer_name}_SC\"",
+                "    else:",
+                "        return f\"{geometry}_SC\"",
                 "",
                 "skin_directories = [Path(dir) for dir in ${resolved_skin_directories}]",
                 "geo_to_skin_cluster = skin_and_apply_weights_from_directories(",
@@ -108,15 +133,56 @@
                 "    geo_to_skin, ",
                 "    fallback_skinning=_fallback_skin if ${fallback_skinning} else None, ",
                 "    geo_to_filename=_geo_to_filename if strip_suffix else None,",
+                "    geo_to_skincluster=_geo_to_skin_cluster,",
                 "    error_on_topology_change=not ${allow_topology_change},",
-                "    )",
+                "    skip_skinned_geometry=${skip_skinned},",
+                "    local_bind=${local_bind},",
+                ")",
+                "    ",
+                "self.created_skin_clusters = {geo: str(sc) for geo, sc in geo_to_skin_cluster.items()}   ",
                 "    ",
                 "if ${bypass_shapes}:",
-                "    for skin_cluster in geo_to_skin_cluster.values():",
+                "    for skin_cluster in geo_to_skin_cluster.values():${The relative path to the main directory for this rig's build files}",
                 "        sc_input_attr = f\"{skin_cluster}.input[0].inputGeometry\"",
                 "        previous_deformer_output = yrig.deformer.previous_deformer_output(sc_input_attr)",
                 "        if previous_deformer_output is not None:",
                 "            cmds.connectAttr(str(previous_deformer_output), sc_input_attr, force=True)"
+            ]
+        },
+        "/skin_geometry/viz_shape": {
+            "attrs": {
+                "create_viz_shape": {
+                    "type": "bool",
+                    "value": "False"
+                },
+                "viz_shape_parent": {
+                    "type": "raw",
+                    "value": "${def_layer_group}"
+                },
+                "viz_shape_suffix": {
+                    "type": "raw",
+                    "value": "_${def_layer_name}_setup"
+                }
+            },
+            "code": [
+                "geo_to_skin_clusters = ${created_skin_clusters}",
+                "",
+                "if ${create_viz_shape}:",
+                "    for geo, skin_cluster in geo_to_skin_clusters.items():",
+                "        source_shape = yrig.shape.get_shape(geo)",
+                "        viz_geo = yrig.transform.create_transform(",
+                "            name=f\"{geo}${viz_shape_suffix}\",",
+                "            parent=\"${viz_shape_parent}\",",
+                "        )",
+                "        viz_shape = cmds.createNode(",
+                "            cmds.nodeType(source_shape),",
+                "            name=f\"{viz_geo}Shape\",",
+                "            parent=viz_geo,",
+                "        )",
+                "        input_attr_name = cmds.deformableShape(viz_shape, localShapeInAttr=True)[0]",
+                "        input_attr = f\"{viz_shape}.{input_attr_name}\"",
+                "        cmds.connectAttr(f\"{skin_cluster}.outputGeometry[0]\", input_attr)",
+                "        cmds.sets(viz_shape, edit=True, forceElement=\"initialShadingGroup\")"
             ]
         },
         "/split_skin_weights": {
