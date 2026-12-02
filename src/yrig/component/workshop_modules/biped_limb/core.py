@@ -19,7 +19,7 @@ from .stretch import build_stretchy_ik
 
 
 @dataclass
-class MoudleInfo:
+class LimbMoudleInfo:
     fk_root: Control
     ik_root: Control
     fk_ik_switch: str
@@ -93,7 +93,7 @@ class BipedLimb:
         self.auto_pv_space = auto_pv_space
         self.twist_joints = twist_joints
 
-    def build(self) -> MoudleInfo:
+    def build(self) -> LimbMoudleInfo:
 
         # module prep
 
@@ -471,7 +471,7 @@ class BipedLimb:
             maintainOffset=False,
         )
 
-        self.info = MoudleInfo(
+        self.info = LimbMoudleInfo(
             fk_root=self.fk_controls[0],
             ik_root=self.ik_controls[0],
             fk_ik_switch=self.FK_IK_Switch,
