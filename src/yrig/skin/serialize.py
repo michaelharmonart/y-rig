@@ -9,6 +9,7 @@ from yrig.io import confirm_overwrite
 from yrig.io.json import export_json, load_json
 from yrig.maya_api.enum import (
     SkinClusterNormalizeWeights,
+    SkinClusterRelativeSpaceMode,
     SkinClusterSkinningMethod,
     SkinClusterWeightDistribution,
 )
@@ -143,6 +144,7 @@ def skin_geometry_from_bind_data(
     *,
     name: str | None = None,
     influence_map: Callable[[str], str] | None = None,
+    relative_space_mode: SkinClusterRelativeSpaceMode = SkinClusterRelativeSpaceMode.CUSTOM,
 ) -> SkinClusterNode:
     valid_influences = _validate_influences(
         data.influences,
@@ -158,6 +160,7 @@ def skin_geometry_from_bind_data(
         in {SkinClusterSkinningMethod.DUAL_QUATERNION, SkinClusterSkinningMethod.WEIGHT_BLENDED},
         weight_blend=data.skinning_method == SkinClusterSkinningMethod.WEIGHT_BLENDED,
         support_non_rigid=data.support_non_rigid,
+        relative_space_mode=relative_space_mode,
         normalize_weights=data.normalize_weights,
         weight_distribution=data.weight_distribution,
         max_influences=data.max_influences,

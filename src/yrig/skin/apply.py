@@ -2,6 +2,7 @@ import logging
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from yrig.maya_api.enum import SkinClusterRelativeSpaceMode
 from yrig.maya_api.node import SkinClusterNode
 from yrig.name import format_item_count, get_short_name
 from yrig.progress import progress_step
@@ -83,6 +84,7 @@ def skin_and_apply_weights(
     name: str | None = None,
     error_on_topology_change: bool = True,
     influence_map: Callable[[str], str] | None = None,
+    local_bind: bool = True,
 ) -> SkinClusterNode:
     """
     Skin geometry using influences from a ``.yskin`` file and apply weights.
@@ -91,9 +93,17 @@ def skin_and_apply_weights(
     _validate_topology(geometry, skin_bind_data, error_on_topology_change)
     skin_weight_data = load_skin_weight_data(filepath)
 
+    relative_space_mode = (
+        SkinClusterRelativeSpaceMode.CUSTOM if local_bind else SkinClusterRelativeSpaceMode.WORLD
+    )
+
     if skin_bind_data is not None:
         skin_cluster = skin_geometry_from_bind_data(
-            geometry, skin_bind_data, influence_map=influence_map, name=name
+            geometry,
+            skin_bind_data,
+            influence_map=influence_map,
+            name=name,
+            relative_space_mode=relative_space_mode,
         )
     else:
         valid_influences = _validate_influences(
@@ -101,7 +111,9 @@ def skin_and_apply_weights(
             geometry,
             influence_map=influence_map,
         )
-        skin_cluster = skin_geometry(valid_influences, geometry, name=name)
+        skin_cluster = skin_geometry(
+            valid_influences, geometry, name=name, relative_space_mode=relative_space_mode
+        )
     apply_skin_weight_data(skin_weight_data, geometry, influence_map=influence_map)
 
     log.info(f"Loaded yskin file for {geometry} from {filepath}")
@@ -129,7 +141,12 @@ def apply_ng_data(filepath: Path, mesh: str) -> None:
 
 
 def skin_and_apply_ng_weights(
-    filepath: Path, mesh: str, *, name: str | None = None, error_on_topology_change: bool = True
+    filepath: Path,
+    mesh: str,
+    *,
+    name: str | None = None,
+    error_on_topology_change: bool = True,
+    local_bind: bool = True,
 ) -> SkinClusterNode:
     """
     Skin geometry using influences from an ngSkinTools file and apply weights.
@@ -138,6 +155,11 @@ def skin_and_apply_ng_weights(
         raise FileNotFoundError(f"{filepath} doesn't exist")
     skin_bind_data = _get_bind_data(filepath)
     _validate_topology(mesh, skin_bind_data, error_on_topology_change)
+
+    relative_space_mode = (
+        SkinClusterRelativeSpaceMode.CUSTOM if local_bind else SkinClusterRelativeSpaceMode.WORLD
+    )
+
     if skin_bind_data is not None:
         skin_cluster = skin_geometry_from_bind_data(mesh, skin_bind_data, name=name)
     else:
@@ -149,7 +171,9 @@ def skin_and_apply_ng_weights(
             mesh,
         )
 
-        skin_cluster = skin_geometry(valid_influences, mesh, name=name)
+        skin_cluster = skin_geometry(
+            valid_influences, mesh, name=name, relative_space_mode=relative_space_mode
+        )
         log.info(f"Skinned {mesh} to {format_item_count(len(valid_influences), 'joint')}")
 
     apply_ng_skin_weights(filepath, mesh)
@@ -216,6 +240,7 @@ def skin_and_apply_weights_from_directories(
     fallback_skinning: Callable[[str], str] | None = None,
     geo_to_filename: Callable[[str], str] | None = None,
     geo_to_skincluster: Callable[[str], str] | None = None,
+    local_bind: bool = True,
 ) -> dict[str, SkinClusterNode]:
     """
     Skin geometry and apply saved weights from one or more directories.
@@ -254,6 +279,7 @@ def skin_and_apply_weights_from_directories(
                             geo,
                             error_on_topology_change=error_on_topology_change,
                             name=skin_cluster_name,
+                            local_bind=local_bind,
                         )
                         geo_skin_clusters[geo] = skin_cluster
                         skinned = True
@@ -264,6 +290,7 @@ def skin_and_apply_weights_from_directories(
                             geo,
                             error_on_topology_change=error_on_topology_change,
                             name=skin_cluster_name,
+                            local_bind=local_bind,
                         )
                         geo_skin_clusters[geo] = skin_cluster
                         skinned = True
