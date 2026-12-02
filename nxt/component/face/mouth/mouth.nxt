@@ -27,7 +27,7 @@
                 },
                 "body_skin": {
                     "type": "raw",
-                    "value": "${file::${rig_path}/data/skin/lip_ribbon_ctl_attach.yskin}"
+                    "value": "${file::${rig_path}/data/skin/lip_ribbon_body_skin.yskin}"
                 },
                 "component_data": {
                     "type": "raw",
@@ -46,6 +46,10 @@
                 },
                 "joint_parent": {
                     "value": "face_lower_M_jnt"
+                },
+                "mouth_slide_skin": {
+                    "type": "raw",
+                    "value": "${file::${rig_path}/data/skin/lip_ribbon_mouth_slide.yskin}"
                 },
                 "name": {
                     "value": "mouth"
@@ -85,6 +89,7 @@
                 "    primary_skin=Path(\"${primary_skin}\"),",
                 "    secondary_skin=Path(\"${secondary_skin}\"),",
                 "    tertiary_skin=Path(\"${tertiary_skin}\"),",
+                "    mouth_slide_skin=Path(\"${mouth_slide_skin}\"),",
                 "    body_skin=Path(\"${body_skin}\"),",
                 "    blendshape_path=Path(\"${blendshape_path}\"),",
                 "    skin_set=\"${skin_set}\",",

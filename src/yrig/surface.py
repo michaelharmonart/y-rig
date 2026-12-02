@@ -304,8 +304,10 @@ def surface_slide_constraint(
     surface: str,
     driver_transform: str,
     slider_transform: str,
+    *,
     normal_axis: Axis = Axis.Z,
     secondary_axis: Axis = Axis.X,
+    rotate: bool = True,
     twist: bool = True,
     uv_pin_node: UvPinNode | None = None,
 ) -> None:
@@ -336,12 +338,12 @@ def surface_slide_constraint(
         normal_axis=normal_axis,
         tangent_axis=secondary_axis,
         uv_pin_node=uv_pin_node,
-        drive_rotate=not twist,
+        drive_rotate=rotate and not twist,
     )
     resolved_uv_pin_node.coordinate[pin_index].u.connect_from(closest_point_reader.parameter_u)
     resolved_uv_pin_node.coordinate[pin_index].v.connect_from(closest_point_reader.parameter_v)
 
-    if not twist:
+    if not rotate or not twist:
         return
 
     normal_axis_tuple = normal_axis.to_tuple()
