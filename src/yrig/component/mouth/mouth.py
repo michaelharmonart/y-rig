@@ -11,6 +11,7 @@ from yrig.deformer.blendshape import (
     create_blendshape,
     import_blendshape,
 )
+from yrig.joint import create_joint
 from yrig.maya_api.node.blendshape import BlendShapeNode
 from yrig.name import Side
 from yrig.skin import skin_and_apply_weights
@@ -40,6 +41,28 @@ class MouthGuides:
     lower_lip: LipGuides = field(default_factory=lambda: _default_lip_guides(side="lower"))
 
 
+class MouthSlider:
+    def __init__(
+        self,
+        name: str,
+        *,
+        guide: str,
+        parent: str,
+        joint_parent: str,
+        follow: str,
+        mouth_surface: str,
+    ):
+        self.ref = create_transform(f"{name}_ref", transform=guide, parent=parent)
+        matrix_constraint(follow, self.ref)
+        self.slider = create_transform(name, parent=self.ref)
+        surface_slide_constraint(
+            mouth_surface,
+            driver_transform=self.ref,
+            slider_transform=self.slider,
+        )
+        self.joint = create_joint(name, self.slider, joint_parent)
+
+
 class Mouth:
     def __init__(
         self,
@@ -54,6 +77,7 @@ class Mouth:
         primary_skin: Path,
         secondary_skin: Path,
         tertiary_skin: Path,
+        mouth_slide_skin: Path,
         body_skin: Path,
         blendshape_path: Path,
         blendshape_directory: str = "/rig/logic/face/mouth",
@@ -112,11 +136,30 @@ class Mouth:
         )
         self.mouth_local = create_transform("mouth_M_local", parent=self.mouth_local_npo)
         connect_transform(self.mouth_control.transform, self.mouth_local)
-        self.mouth_slide_local = create_transform("mouth_M_slide_local", parent=self.mouth_local)
-        surface_slide_constraint(
-            self.mouth_surface_local,
-            driver_transform=self.mouth_local,
-            slider_transform=self.mouth_slide_local,
+
+        self.mouth_slide_mid = MouthSlider(
+            "mouth_slide_M",
+            guide=guides.mouth,
+            parent=parent,
+            joint_parent=self.def_group,
+            follow=self.mouth_local,
+            mouth_surface=self.mouth_surface_local,
+        )
+        self.mouth_slide_left = MouthSlider(
+            "mouth_slide_L",
+            guide=guides.left_corner,
+            parent=parent,
+            joint_parent=self.def_group,
+            follow=self.mouth_local,
+            mouth_surface=self.mouth_surface_local,
+        )
+        self.mouth_slide_right = MouthSlider(
+            "mouth_slide_R",
+            guide=guides.right_corner,
+            parent=parent,
+            joint_parent=self.def_group,
+            follow=self.mouth_local,
+            mouth_surface=self.mouth_surface_local,
         )
 
         self.jaw_local_npo = create_transform("jaw_M_local_npo", parent=parent, transform=jaw)
@@ -191,7 +234,6 @@ class Mouth:
             control_size=control_size,
             def_ribbon=self.lip_ribbon_def,
             def_ribbon_uv_pin=self.lip_ribbon_def_uv_pin,
-            mouth_slide_local=self.mouth_slide_local,
         )
         self.right_corner = MouthCorner(
             side=Side.RIGHT,
@@ -204,7 +246,6 @@ class Mouth:
             control_size=control_size,
             def_ribbon=self.lip_ribbon_def,
             def_ribbon_uv_pin=self.lip_ribbon_def_uv_pin,
-            mouth_slide_local=self.mouth_slide_local,
         )
 
         self.upper_lip = Lip(
@@ -218,8 +259,7 @@ class Mouth:
             control_follow=face_mid,
             left_corner=self.left_corner,
             right_corner=self.right_corner,
-            mouth_slide=self.mouth_slide,
-            mouth_slide_local=self.mouth_slide_local,
+            follow=self.mouth_slide,
             mouth_slide_ref=self.mouth_slide_reference,
             control_size=control_size * 0.5,
             def_ribbon=self.lip_ribbon_def,
@@ -242,8 +282,7 @@ class Mouth:
             control_follow=jaw,
             left_corner=self.left_corner,
             right_corner=self.right_corner,
-            mouth_slide=self.mouth_slide,
-            mouth_slide_local=self.mouth_slide_local,
+            follow=self.mouth_slide,
             mouth_slide_ref=self.mouth_slide_reference,
             control_size=control_size * 0.5,
             def_ribbon=self.lip_ribbon_def,
@@ -263,6 +302,7 @@ class Mouth:
         _build_layer(self.lip_ribbon_primary_only, skin=primary_skin, blendshape=blendshape_path)
 
         _build_layer(self.lip_ribbon_primary_attach, skin=primary_skin, blendshape=blendshape_path)
+        # skin_and_apply_weights(mouth_slide_skin, self.lip_ribbon_primary_attach)
         skin_and_apply_weights(body_skin, self.lip_ribbon_primary_attach)
 
         _build_layer(

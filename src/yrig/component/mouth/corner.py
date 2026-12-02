@@ -23,7 +23,7 @@ class MouthCorner:
         control_size: float = 1,
         def_ribbon: str,
         def_ribbon_uv_pin: UvPinNode,
-        mouth_slide_local: str,
+        local_control_follow: str | None = None,
     ):
         self.main_control = create_control(
             f"mouth_{side}",
@@ -37,7 +37,8 @@ class MouthCorner:
         self.main_local_npo = create_transform(
             f"mouth_{side}_local_npo", transform=self.main_control.transform, parent=parent
         )
-        matrix_constraint(mouth_slide_local, self.main_local_npo)
+        if local_control_follow is not None:
+            matrix_constraint(local_control_follow, self.main_local_npo)
         self.main_local = create_transform(f"mouth_{side}_local", parent=self.main_local_npo)
         connect_transform(self.main_control.transform, self.main_local)
 
@@ -57,6 +58,7 @@ class MouthCorner:
             mouth_surface,
             driver_transform=self.main_control.transform,
             slider_transform=self.sub_control.offset,
+            rotate=False,
         )
 
         self.sub_local_npo = create_transform(
@@ -74,6 +76,7 @@ class MouthCorner:
             mouth_surface_local,
             driver_transform=self.main_local,
             slider_transform=self.sub_local_npo,
+            rotate=False,
         )
 
         self.main_joint = create_joint(

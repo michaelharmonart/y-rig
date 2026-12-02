@@ -199,8 +199,8 @@ class Lip:
         control_follow: Control | str,
         left_corner: MouthCorner,
         right_corner: MouthCorner,
-        mouth_slide: str,
-        mouth_slide_local: str,
+        follow: str,
+        local_follow: str | None = None,
         mouth_slide_ref: str,
         control_size: float = 1,
         def_ribbon: str,
@@ -221,7 +221,7 @@ class Lip:
         )
         matrix_constraint(str(control_follow), self.lip_follow_space, keep_offset=False)
         self.lip_follow = create_transform(f"{self.name}_follow", self.lip_follow_space)
-        local_constraint(mouth_slide, self.lip_follow, reference_space=mouth_slide_ref)
+        local_constraint(follow, self.lip_follow, reference_space=mouth_slide_ref)
 
         self.lip_move_npo = create_transform(
             f"{self.name}_move_npo", transform=self.guides.lip_mid, parent=str(control_parent)
@@ -231,7 +231,8 @@ class Lip:
         self.lip_move_local_npo = create_transform(
             f"{self.name}_move_local_npo", transform=self.lip_move, parent=parent
         )
-        matrix_constraint(mouth_slide_local, self.lip_move_local_npo)
+        if local_follow is not None:
+            matrix_constraint(local_follow, self.lip_move_local_npo)
         self.lip_move_local = create_transform(
             f"{self.name}_move_local", parent=self.lip_move_local_npo
         )
@@ -324,7 +325,7 @@ class Lip:
             def_ribbon=def_ribbon,
             def_ribbon_uv_pin=def_ribbon_uv_pin,
             uv_range=uv_range,
-            left_corner_joint=left_corner.def_joint,
+            left_corner_joint=left_corner.main_joint,
             right_corner_joint=right_corner.def_joint,
         )
         self.sub_spline = LipSpline(
