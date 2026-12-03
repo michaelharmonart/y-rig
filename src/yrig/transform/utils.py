@@ -15,7 +15,14 @@ from maya.api.OpenMaya import (
 )
 
 from yrig.maya_api.attribute import MatrixAttribute, ScalarAttribute
-from yrig.maya_api.node import ConditionNode, DistanceBetweenNode, SubtractNode
+from yrig.maya_api.node import (
+    ConditionNode,
+    DistanceBetweenNode,
+    SubtractNode,
+    EulerToQuatNode,
+    QuatSlerpNode,
+    QuatToEulerNode,
+)
 from yrig.maya_api.utils import get_dag_path
 from yrig.name import get_short_name
 from yrig.transform.matrix import (
@@ -478,3 +485,29 @@ def convert_to_matrix(
     m.setScale(scale, MSpace.kWorld)
 
     return m.asMatrix()
+
+
+def rotation_blend(
+    name: str,
+    tfrom01: str,
+    tform02: str,
+    attr: bool = False,
+    weight: float = 0.5,
+) -> None:
+    etq = EulerToQuatNode.create(name=f"{name}_etq")
+    etq.input_rotate.connect_from(f"{tfrom01}.rotate")
+    etq.input_rotate_order.connect_from(f"{tfrom01}.rotateOrder")
+
+    qslerp = QuatSlerpNode.create(name=f"{name}_qslerp")
+    qslerp.input1_quat.connect_from(etq.output_quat)
+
+    if attr:
+        cmds.addAttr(tfrom01, longName=f"{tform02}_blend", dv=weight)  # type:ignore
+        qslerp.input_t.connect_from(f"{tfrom01}.{tform02}_blend")
+    else:
+        qslerp.input_t.set(weight)
+
+    qte = QuatToEulerNode.create(name=f"{name}_etq")
+    qte.input_quat.connect_from(qslerp.output_quat)
+    qte.input_rotate_order.connect_from(f"{tfrom01}.rotateOrder")
+    qte.output_rotate.connect_to(f"{tform02}.rotate")
