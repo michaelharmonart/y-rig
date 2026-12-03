@@ -370,7 +370,7 @@ def fkik_switch(
         cmds.connectAttr(rev.output.x, f"{parent_con}.{weights[1]}")  # type:ignore
     if controls:
         for control in controls:
-            node = control.ctrl if isinstance(control, Control) else control
+            node = control.transform if isinstance(control, Control) else control
 
             """print(
                 f"FKIK DEBUG: control={control!r}, "

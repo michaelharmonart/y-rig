@@ -392,9 +392,6 @@ def create_twist_joints(
             transform=start_joint,
             parent=start_joint,
             connect=False,
-            bind_set=True,  # type:ignore
-            ue_set=True,  # type:ignore
-            dont_mirror=True,  # type:ignore
         )
 
         cmds.setAttr(
@@ -727,46 +724,65 @@ def _drive_twist_rotation(
     if twist_source is None:
         twist_source = f"{end_driver}.rotate{primary_axis}"
 
+    # Automatic twist
     twist_mult = cmds.createNode(
-        "multDoubleLinear",
+        "multiplyDivide",
         name=f"{twist_joint}_twist_mult",
     )
-    cmds.connectAttr(twist_source, f"{twist_mult}.input1", force=True)
+    cmds.setAttr(f"{twist_mult}.operation", 1)  # type:ignore
+    cmds.connectAttr(
+        twist_source,
+        f"{twist_mult}.input1X",
+        force=True,
+    )
     cmds.setAttr(
-        f"{twist_mult}.input2",
+        f"{twist_mult}.input2X",
         weight * segment_sign,  # type:ignore
     )
-    result = f"{twist_mult}.output"
 
+    result = f"{twist_mult}.outputX"
+
+    # Manual control twist
     control_transform = _get_control_transform(control)  # type:ignore
+
     if control_transform:
         control_weight = _get_control_weight(weight)
+
         control_mult = cmds.createNode(
-            "multDoubleLinear",
+            "multiplyDivide",
             name=f"{twist_joint}_control_twist_mult",
         )
+        cmds.setAttr(f"{control_mult}.operation", 1)  # type:ignore
         cmds.connectAttr(
             f"{control_transform}.rotate{primary_axis}",
-            f"{control_mult}.input1",
+            f"{control_mult}.input1X",
             force=True,
         )
         cmds.setAttr(
-            f"{control_mult}.input2",
+            f"{control_mult}.input2X",
             control_weight * control_sign,  # type:ignore
         )
 
+        # Combine automatic and manual twist
         twist_add = cmds.createNode(
-            "addDoubleLinear",
+            "plusMinusAverage",
             name=f"{twist_joint}_twist_add",
         )
-        cmds.connectAttr(result, f"{twist_add}.input1", force=True)
+        cmds.setAttr(f"{twist_add}.operation", 1)  # type:ignore
         cmds.connectAttr(
-            f"{control_mult}.output",
-            f"{twist_add}.input2",
+            result,
+            f"{twist_add}.input1D[0]",
             force=True,
         )
-        result = f"{twist_add}.output"
+        cmds.connectAttr(
+            f"{control_mult}.outputX",
+            f"{twist_add}.input1D[1]",
+            force=True,
+        )
 
+        result = f"{twist_add}.output1D"
+
+    # Twist distribution attribute
     distribution_attr = (
         f"{control_transform}.twist_distribution"
         if control_transform
@@ -777,20 +793,23 @@ def _drive_twist_rotation(
         )
         else None
     )
+
     if distribution_attr and root_twist_source is not None:
         # Remove only the root rotation added since the bind pose.
-        # This prevents an offset when the distribution attribute is enabled.
         root_delta = cmds.createNode(
             "plusMinusAverage",
             name=f"{twist_joint}_root_twist_delta",
         )
-        cmds.setAttr(f"{root_delta}.operation", 2)  # subtract # type:ignore
+        cmds.setAttr(f"{root_delta}.operation", 2)  # type:ignore
         cmds.connectAttr(
             root_twist_source,
             f"{root_delta}.input1D[0]",
             force=True,
         )
-        cmds.setAttr(f"{root_delta}.input1D[1]", root_rest_twist)  # type:ignore
+        cmds.setAttr(
+            f"{root_delta}.input1D[1]",
+            root_rest_twist,  # type:ignore
+        )
 
         # Negative fraction of inherited root twist to subtract:
         # first twist = -1.0, last twist = 0.0.
@@ -798,6 +817,7 @@ def _drive_twist_rotation(
             "multiplyDivide",
             name=f"{twist_joint}_root_twist_cancel",
         )
+        cmds.setAttr(f"{root_cancel}.operation", 1)  # type:ignore
         cmds.connectAttr(
             f"{root_delta}.output1D",
             f"{root_cancel}.input1X",
@@ -808,10 +828,12 @@ def _drive_twist_rotation(
             -(1.0 - distribution_weight) * root_sign,  # type:ignore
         )
 
+        # Blend root cancellation using twist_distribution
         distribution_mult = cmds.createNode(
             "multiplyDivide",
             name=f"{twist_joint}_distribution_mult",
         )
+        cmds.setAttr(f"{distribution_mult}.operation", 1)  # type:ignore
         cmds.connectAttr(
             f"{root_cancel}.outputX",
             f"{distribution_mult}.input1X",
@@ -823,18 +845,26 @@ def _drive_twist_rotation(
             force=True,
         )
 
+        # Combine twist with root compensation
         distribution_add = cmds.createNode(
             "plusMinusAverage",
             name=f"{twist_joint}_distribution_add",
         )
-        cmds.connectAttr(result, f"{distribution_add}.input1D[0]", force=True)
+        cmds.setAttr(f"{distribution_add}.operation", 1)  # type:ignore
+        cmds.connectAttr(
+            result,
+            f"{distribution_add}.input1D[0]",
+            force=True,
+        )
         cmds.connectAttr(
             f"{distribution_mult}.outputX",
             f"{distribution_add}.input1D[1]",
             force=True,
         )
+
         result = f"{distribution_add}.output1D"
 
+    # Final twist rotation
     cmds.connectAttr(
         result,
         f"{twist_joint}.rotate{primary_axis}",

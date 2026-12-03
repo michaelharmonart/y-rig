@@ -25,7 +25,7 @@ class Clav:
         control_parent: str | None = None,
         rig_size: float = 1.0,
         joint_parent: str = "skel",
-        control_shape: str = "arch",
+        control_shape: str = "circle",
         control_size: float = 1 / 4,
         control_rot: tuple = (0, 90, 0),
         control_offset: tuple = (0, 1 / 10, 0),

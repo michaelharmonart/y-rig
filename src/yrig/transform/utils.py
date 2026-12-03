@@ -5,13 +5,14 @@ from typing import TYPE_CHECKING
 
 from maya import cmds
 from maya.api.OpenMaya import (
+    MEulerRotation,
     MFnDagNode,
     MMatrix,
     MPoint,
     MSpace,
     MTransformationMatrix,
+    MVector,
 )
-from maya.OpenMaya import MEulerRotation, MVector
 
 from yrig.maya_api.attribute import MatrixAttribute, ScalarAttribute
 from yrig.maya_api.node import ConditionNode, DistanceBetweenNode, SubtractNode

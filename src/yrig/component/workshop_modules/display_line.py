@@ -12,22 +12,6 @@ def create_connection_curve(
 
     The curve CVs are driven directly from the world positions of
     start and end, converted into the curve's local space.
-
-    Args:
-        start:
-            Transform driving the start of the curve.
-
-        end:
-            Transform driving the end of the curve.
-
-        parent:
-            Optional parent for the curve.
-
-        name:
-            Name for the curve transform.
-
-    Returns:
-        str: Curve transform.
     """
 
     # --------------------------------------------------
@@ -43,15 +27,15 @@ def create_connection_curve(
         name=name,
     )
 
+    if parent:
+        curve = cmds.parent(curve, parent)[0]
+
     shape = cmds.listRelatives(
         curve,
         shapes=True,
         noIntermediate=True,
-        fullPath=False,
+        fullPath=True,
     )[0]
-
-    if parent:
-        curve = cmds.parent(curve, parent)[0]
 
     # Keep the curve transform clean.
     cmds.setAttr(f"{curve}.translate", 0, 0, 0)  # type:ignore
@@ -68,9 +52,9 @@ def create_connection_curve(
             name=f"{name}_{index:02d}_mm",
         )
 
-        point_matrix = cmds.createNode(
-            "pointMatrixMult",
-            name=f"{name}_{index:02d}_pmm",
+        decompose_matrix = cmds.createNode(
+            "decomposeMatrix",
+            name=f"{name}_{index:02d}_dm",
         )
 
         # Driver world space
@@ -85,23 +69,15 @@ def create_connection_curve(
             f"{mult_matrix}.matrixIn[1]",
         )
 
+        # Extract local translation
         cmds.connectAttr(
             f"{mult_matrix}.matrixSum",
-            f"{point_matrix}.inMatrix",
+            f"{decompose_matrix}.inputMatrix",
         )
 
-        # Origin transformed by the resulting matrix gives
-        # us the driver's position in curve-local space.
-        cmds.setAttr(
-            f"{point_matrix}.inPoint",
-            0,  # type:ignore
-            0,  # type:ignore
-            0,  # type:ignore
-            type="double3",
-        )
-
+        # Drive the curve CV
         cmds.connectAttr(
-            f"{point_matrix}.output",
+            f"{decompose_matrix}.outputTranslate",
             f"{shape}.controlPoints[{index}]",
         )
 
@@ -110,8 +86,6 @@ def create_connection_curve(
     # --------------------------------------------------
 
     cmds.setAttr(f"{shape}.overrideEnabled", 1)  # type:ignore
-
-    # Reference: visible but not selectable.
     cmds.setAttr(f"{shape}.overrideDisplayType", 1)  # type:ignore
 
     return curve

@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 from maya import cmds
-from mgear.rigbits.facial_rigger.constraints import matrixConstraint
 
 from yrig.component.workshop_modules.display_line import create_connection_curve
 from yrig.component.workshop_modules.ik import (
@@ -13,6 +12,7 @@ from yrig.component.workshop_modules.module_shared import fkik_switch, module_pr
 from yrig.component.workshop_modules.twist import create_twist
 from yrig.control.core import Control, create_control
 from yrig.joint import create_joint
+from yrig.transform.constraint import matrix_constraint
 from yrig.transform.utils import create_transform
 
 from .stretch import build_stretchy_ik
@@ -61,8 +61,8 @@ class BipedLimb:
         ik_length: bool = False,
         split: str | None = "single_twist",
         fk_shape_twist: float = 0.0,
-        fk_ctrl_shapes: str = "fk",
-        ik_ctrl_shapes: str = "box",
+        fk_ctrl_shapes: str = "circle",
+        ik_ctrl_shapes: str = "cube",
         pv_ctrl_shapes: str = "sphere",
         bendy_control_shape: str = "round_square",
         twist_count: int = 4,
@@ -145,6 +145,7 @@ class BipedLimb:
                     name=f"FK_{jnt.descriptor}_solver",
                     transform=jnt.name,
                     parent=jnt_par,
+                    connect=False,
                 )
                 self.fk_joints.append(fk_jnt)
                 continue
@@ -214,7 +215,7 @@ class BipedLimb:
         self.ik_controls.append(self.ik_root_ctrl)
 
         # cmds.parentConstraint(self.ik_root_ctrl.transform, self.ik_handle.start_joint)
-        matrixConstraint(parent=self.ik_root_ctrl.transform, child=self.ik_handle.start_joint)
+        matrix_constraint(self.ik_root_ctrl.transform, self.ik_handle.start_joint)
 
         self.ik_pv_ctrl = create_control(
             name=f"{self.part}_IK_PV_{self.side}",
@@ -242,7 +243,7 @@ class BipedLimb:
         module_space(space_list=pv_space, control=self.ik_pv_ctrl)
         self.controls.append(self.ik_pv_ctrl)
         self.ik_controls.append(self.ik_pv_ctrl)
-        matrixConstraint(parent=self.ik_pv_ctrl.transform, child=self.ik_handle.pole_vector)
+        matrix_constraint(self.ik_pv_ctrl.transform, self.ik_handle.pole_vector)
 
         if self.ik_end_control:
             self.ik_end_ctrl = create_control(
@@ -411,7 +412,7 @@ class BipedLimb:
                 self.bind_joints,
                 strict=True,
             ):
-                matrixConstraint(switch_joint, bind_joint)
+                matrix_constraint(switch_joint, bind_joint)
 
         if not self.ik_end_control:
             cmds.delete(self.bind_joints[-1])

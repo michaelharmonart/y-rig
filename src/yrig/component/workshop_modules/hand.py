@@ -38,7 +38,7 @@ class Hand:
         fk_hook: str = "",
         ik_control_shape: str = "round_square",
         ik_offset_shape: str = "triangle",
-        fk_control_shape: str = "fk",
+        fk_control_shape: str = "circle",
         prop_shape: str = "cube",
         fk_control_size: float = 1 / 6,
         ik_control_size: float = 1 / 4,
