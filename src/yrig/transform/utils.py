@@ -18,10 +18,10 @@ from yrig.maya_api.attribute import MatrixAttribute, ScalarAttribute
 from yrig.maya_api.node import (
     ConditionNode,
     DistanceBetweenNode,
-    SubtractNode,
     EulerToQuatNode,
     QuatSlerpNode,
     QuatToEulerNode,
+    SubtractNode,
 )
 from yrig.maya_api.utils import get_dag_path
 from yrig.name import get_short_name

@@ -1,14 +1,12 @@
-from yrig.transform import create_transform, matrix_constraint
 from dataclasses import dataclass
 
-import maya.cmds as cmds
+from maya import cmds
 
-from yrig.control.core import Control
 from yrig.control import create_control
+from yrig.control.core import Control
 from yrig.joint import create_joint
-
-from .guide.core import read_guide
 from yrig.skin.split.tag import tag_for_weight_split
+from yrig.transform import create_transform
 
 from .module_shared import module_prep, module_space
 
