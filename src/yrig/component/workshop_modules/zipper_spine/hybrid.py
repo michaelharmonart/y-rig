@@ -2,13 +2,13 @@ from dataclasses import dataclass
 
 from maya import cmds
 
+from yrig.component.workshop_modules.guide.curve import GuideCurve, get_curve_point_matrix
 from yrig.control import set_override_color
 from yrig.control.core import Control, create_control
 from yrig.joint import create_joint
 from yrig.spline.matrix_spline.build import matrix_spline_from_transforms
 from yrig.transform.utils import create_transform
 
-from .guide.curve import GuideCurve, get_curve_point_matrix
 from .stabilization import (
     build_stabilized_drivers,
     connect_limited_control,

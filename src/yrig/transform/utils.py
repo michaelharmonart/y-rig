@@ -1,18 +1,28 @@
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 from maya import cmds
 from maya.api.OpenMaya import (
+    MEulerRotation,
     MFnDagNode,
     MMatrix,
     MPoint,
     MSpace,
     MTransformationMatrix,
+    MVector,
 )
 
 from yrig.maya_api.attribute import MatrixAttribute, ScalarAttribute
-from yrig.maya_api.node import ConditionNode, DistanceBetweenNode, SubtractNode
+from yrig.maya_api.node import (
+    ConditionNode,
+    DistanceBetweenNode,
+    EulerToQuatNode,
+    QuatSlerpNode,
+    QuatToEulerNode,
+    SubtractNode,
+)
 from yrig.maya_api.utils import get_dag_path
 from yrig.name import get_short_name
 from yrig.transform.matrix import (
@@ -426,3 +436,78 @@ def create_space_switch(
         condition.out_color.r.connect_to(f"{parent_constraint}.{weight_attr}")
 
     return parent_constraint
+
+
+def get_distance_between(obj_a: str, obj_b: str, world_space: bool = True) -> float:
+    p1 = get_position(obj_a, world_space)
+    p2 = get_position(obj_b, world_space)
+
+    return p1.distanceTo(p2)
+
+
+def get_plane_normal(start: str, mid: str, end: str) -> MVector:
+    p1 = get_position(start)
+    p2 = get_position(mid)
+    p3 = get_position(end)
+
+    v1 = p2 - p1
+    v2 = p3 - p2
+
+    normal = v1 ^ v2
+    normal.normalize()
+
+    return normal
+
+
+def convert_to_matrix(
+    pos: tuple[float, float, float] = (0, 0, 0),
+    rot: tuple[float, float, float] = (0, 0, 0),
+    scale: tuple[float, float, float] = (1, 1, 1),
+) -> MMatrix:
+    """
+    Build an MMatrix from translation, rotation, and scale.
+    """
+
+    m = MTransformationMatrix()
+
+    # Translation
+    m.setTranslation(MVector(*pos), MSpace.kWorld)
+
+    # Rotation (Euler degrees → radians internally handled by API)
+    euler = MEulerRotation(
+        math.radians(rot[0]),
+        math.radians(rot[1]),
+        math.radians(rot[2]),
+    )
+    m.setRotation(euler)
+
+    # Scale
+    m.setScale(scale, MSpace.kWorld)
+
+    return m.asMatrix()
+
+
+def rotation_blend(
+    name: str,
+    tfrom01: str,
+    tform02: str,
+    attr: bool = False,
+    weight: float = 0.5,
+) -> None:
+    etq = EulerToQuatNode.create(name=f"{name}_etq")
+    etq.input_rotate.connect_from(f"{tfrom01}.rotate")
+    etq.input_rotate_order.connect_from(f"{tfrom01}.rotateOrder")
+
+    qslerp = QuatSlerpNode.create(name=f"{name}_qslerp")
+    qslerp.input1_quat.connect_from(etq.output_quat)
+
+    if attr:
+        cmds.addAttr(tfrom01, longName=f"{tform02}_blend", dv=weight)  # type:ignore
+        qslerp.input_t.connect_from(f"{tfrom01}.{tform02}_blend")
+    else:
+        qslerp.input_t.set(weight)
+
+    qte = QuatToEulerNode.create(name=f"{name}_etq")
+    qte.input_quat.connect_from(qslerp.output_quat)
+    qte.input_rotate_order.connect_from(f"{tfrom01}.rotateOrder")
+    qte.output_rotate.connect_to(f"{tform02}.rotate")

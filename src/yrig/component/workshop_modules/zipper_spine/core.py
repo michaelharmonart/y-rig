@@ -2,19 +2,25 @@ from dataclasses import dataclass
 
 from maya import cmds
 
+from yrig.component.workshop_modules.guide.core import SplineGuideInfo
+from yrig.component.workshop_modules.guide.curve import GuideCurve, get_curve_point_matrix
+from yrig.component.workshop_modules.module_shared import (
+    create_module_switch,
+    module_prep,
+    module_space,
+)
 from yrig.control import create_control, set_override_color
 from yrig.control.core import Control
 from yrig.joint import create_joint
+from yrig.name import get_side
 from yrig.skin.split.tag import tag_for_weight_split
 from yrig.transform import create_transform
 
-from .guide.core import SplineGuideInfo
-from .guide.curve import GuideCurve, get_curve_point_matrix
 from .hybrid import build_hybrid
-from .module_utils import create_module_switch, module_prep, module_space
 from .stabilization import connect_limited_control, create_limited_control
+from .sticky import build_sticky_zipper
 from .utils import align_guides
-from .zipper import build_zipper
+from .zipper import ZipperInfo, build_zipper
 
 
 @dataclass
@@ -59,6 +65,7 @@ class Spine:
         hybrid_sub_size: float = 1 / 30,
         hybrid_sub_offset: tuple = (0, 0, 1 / 4),
         chest_control_curve_position: float = 0.2,
+        zipper: bool = True,
     ):
         self.part: str = part
         self.side: str = side
@@ -375,12 +382,87 @@ class Spine:
                     parent=self.control_grp,
                 )
 
+                zippers: dict[str, ZipperInfo] = {}
+                lower_count_override: int | None = None
+
+                # -----------------------------------
+                # Build individual zipper chains
+                # -----------------------------------
+
                 for zipper in self.zipper_guides:
-                    build_zipper(
+                    side = str(get_side(zipper.name))
+
+                    zipper_info = build_zipper(
                         guide_curve=zipper,
                         spine_drivers=hybrid.drivers,
                         parent=zipper_grp,
+                        spine_sub=hybrid.sub,
+                        side=side,
+                        jnt_parent=self.joint_parent,
+                        guts=self.guts,
+                        lower_control_space=[
+                            self.cog.transform,
+                            self.hip.transform,
+                            self.control_space[0],
+                        ],
+                        color_main=(0.650, 0.400, 0.950) if side == "L" else (0.200, 0.850, 0.480),
+                        color_sub=(0.430, 0.200, 0.700) if side == "L" else (0.100, 0.550, 0.300),
                     )
+
+                    zippers[side] = zipper_info
+
+                    if lower_count_override is None:
+                        lower_count_override = zipper_info.lower_control_count
+
+                # -----------------------------------
+                # Connect left and right sticky
+                # -----------------------------------
+
+                sticky_sides: set[str] = set()
+
+                if "L" in zippers and "R" in zippers:
+                    left = zippers["L"]
+                    right = zippers["R"]
+
+                    if (
+                        len(left.sub_controls)
+                        == len(right.sub_controls)
+                        == len(left.joints)
+                        == len(right.joints)
+                    ):
+                        build_sticky_zipper(
+                            left=left,
+                            right=right,
+                            attribute_control=self.cog.transform,
+                            guts=self.guts,
+                            name=f"{self.part}_zipper",
+                            preserve_rest_offset=True,
+                        )
+
+                        sticky_sides.update(("L", "R"))
+
+                    else:
+                        cmds.warning("Zipper control counts do not match. Skipping sticky setup.")
+
+                # -----------------------------------
+                # Normal joint connections for
+                # unpaired zipper chains
+                # -----------------------------------
+
+                for side, zipper_info in zippers.items():
+                    if side in sticky_sides:
+                        continue
+
+                    for ctrl, joint in zip(
+                        zipper_info.sub_controls,
+                        zipper_info.joints,
+                        strict=True,
+                    ):
+                        cmds.parentConstraint(
+                            ctrl.transform,
+                            joint,
+                            maintainOffset=True,
+                        )
 
         # -----------------------------------
         # Spine switch
