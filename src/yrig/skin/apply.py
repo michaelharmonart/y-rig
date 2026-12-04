@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from yrig.maya_api.enum import SkinClusterRelativeSpaceMode
@@ -22,6 +23,13 @@ from yrig.skin.serialize import (
 log = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class SkinBinding:
+    geometry: str
+    skin_cluster: SkinClusterNode
+    weights_file: Path | None
+
+
 def _get_bind_data(weights_filepath: Path) -> SkinBindData | None:
     bind_filepath = weights_filepath.with_suffix(".ybind")
     if bind_filepath.exists():
@@ -41,6 +49,116 @@ def _validate_topology(
                 raise RuntimeError(msg)
             else:
                 log.warning(msg)
+
+
+def bind_from_ng_data(
+    filepath: Path,
+    mesh: str,
+    *,
+    name: str | None = None,
+    error_on_topology_change: bool = True,
+    influence_map: Callable[[str], str] | None = None,
+    local_bind: bool = True,
+) -> SkinClusterNode:
+    """
+    Skin geometry using influences from an ngSkinTools file.
+    """
+    if not filepath.exists():
+        raise FileNotFoundError(f"{filepath} doesn't exist")
+    skin_bind_data = _get_bind_data(filepath)
+    _validate_topology(mesh, skin_bind_data, error_on_topology_change)
+
+    relative_space_mode = (
+        SkinClusterRelativeSpaceMode.CUSTOM if local_bind else SkinClusterRelativeSpaceMode.WORLD
+    )
+
+    if skin_bind_data is not None:
+        skin_cluster = skin_geometry_from_bind_data(
+            mesh, skin_bind_data, name=name, influence_map=influence_map
+        )
+    else:
+        influence_paths = get_influences_from_ng_skin_weights(filepath)
+        influence_names = [get_short_name(path) for path in influence_paths]
+
+        valid_influences = _validate_influences(
+            influence_names,
+            mesh,
+        )
+
+        skin_cluster = skin_geometry(
+            valid_influences, mesh, name=name, relative_space_mode=relative_space_mode
+        )
+        log.info(f"Skinned {mesh} to {format_item_count(len(valid_influences), 'joint')}")
+    return skin_cluster
+
+
+def bind_from_skin_data(
+    filepath: Path,
+    geometry: str,
+    *,
+    name: str | None = None,
+    error_on_topology_change: bool = True,
+    influence_map: Callable[[str], str] | None = None,
+    local_bind: bool = True,
+) -> SkinClusterNode:
+    """
+    Skin geometry using influences from a ``.yskin`` file.
+    """
+    skin_bind_data = _get_bind_data(filepath)
+    _validate_topology(geometry, skin_bind_data, error_on_topology_change)
+    skin_weight_data = load_skin_weight_data(filepath)
+
+    relative_space_mode = (
+        SkinClusterRelativeSpaceMode.CUSTOM if local_bind else SkinClusterRelativeSpaceMode.WORLD
+    )
+
+    if skin_bind_data is not None:
+        skin_cluster = skin_geometry_from_bind_data(
+            geometry,
+            skin_bind_data,
+            influence_map=influence_map,
+            name=name,
+            relative_space_mode=relative_space_mode,
+        )
+    else:
+        valid_influences = _validate_influences(
+            skin_weight_data.influences,
+            geometry,
+            influence_map=influence_map,
+        )
+        skin_cluster = skin_geometry(
+            valid_influences, geometry, name=name, relative_space_mode=relative_space_mode
+        )
+
+    return skin_cluster
+
+
+def bind_from_file(
+    filepath: Path,
+    geometry: str,
+    *,
+    name: str | None = None,
+    error_on_topology_change: bool = True,
+    local_bind: bool = True,
+) -> SkinClusterNode:
+    if filepath.suffix == ".json":
+        return bind_from_ng_data(
+            filepath,
+            geometry,
+            name=name,
+            error_on_topology_change=error_on_topology_change,
+            local_bind=local_bind,
+        )
+    elif filepath.suffix == ".yskin":
+        return bind_from_skin_data(
+            filepath,
+            geometry,
+            name=name,
+            error_on_topology_change=error_on_topology_change,
+            local_bind=local_bind,
+        )
+    else:
+        raise ValueError(f"Unsupported weights file: {filepath}")
 
 
 def apply_skin_data(filepath: Path, geometry: str) -> None:
@@ -77,49 +195,6 @@ def apply_weights(
     apply_skin_weight_data(skin_weight_data, geometry, influence_map=influence_map)
 
 
-def skin_and_apply_weights(
-    filepath: Path,
-    geometry: str,
-    *,
-    name: str | None = None,
-    error_on_topology_change: bool = True,
-    influence_map: Callable[[str], str] | None = None,
-    local_bind: bool = True,
-) -> SkinClusterNode:
-    """
-    Skin geometry using influences from a ``.yskin`` file and apply weights.
-    """
-    skin_bind_data = _get_bind_data(filepath)
-    _validate_topology(geometry, skin_bind_data, error_on_topology_change)
-    skin_weight_data = load_skin_weight_data(filepath)
-
-    relative_space_mode = (
-        SkinClusterRelativeSpaceMode.CUSTOM if local_bind else SkinClusterRelativeSpaceMode.WORLD
-    )
-
-    if skin_bind_data is not None:
-        skin_cluster = skin_geometry_from_bind_data(
-            geometry,
-            skin_bind_data,
-            influence_map=influence_map,
-            name=name,
-            relative_space_mode=relative_space_mode,
-        )
-    else:
-        valid_influences = _validate_influences(
-            skin_weight_data.influences,
-            geometry,
-            influence_map=influence_map,
-        )
-        skin_cluster = skin_geometry(
-            valid_influences, geometry, name=name, relative_space_mode=relative_space_mode
-        )
-    apply_skin_weight_data(skin_weight_data, geometry, influence_map=influence_map)
-
-    log.info(f"Loaded yskin file for {geometry} from {filepath}")
-    return skin_cluster
-
-
 def apply_ng_weights(filepath: Path, mesh: str) -> None:
     """
     Apply weights from a ngSkinTools file.
@@ -140,6 +215,54 @@ def apply_ng_data(filepath: Path, mesh: str) -> None:
         apply_skin_bind_data(skin_cluster, bind_data)
 
 
+def apply_weights_file(
+    filepath: Path,
+    geometry: str,
+    *,
+    skin_cluster: str,
+) -> None:
+    if filepath.suffix == ".json":
+        apply_ng_skin_weights(filepath, skin_cluster)
+    elif filepath.suffix == ".yskin":
+        data = load_skin_weight_data(filepath)
+        apply_skin_weight_data(
+            data,
+            geometry,
+            skin_cluster=skin_cluster,
+        )
+    else:
+        raise ValueError(f"Unsupported weights file: {filepath}")
+
+
+def skin_and_apply_weights(
+    filepath: Path,
+    geometry: str,
+    *,
+    name: str | None = None,
+    error_on_topology_change: bool = True,
+    influence_map: Callable[[str], str] | None = None,
+    local_bind: bool = True,
+) -> SkinClusterNode:
+    """
+    Skin geometry using influences from a ``.yskin`` file and apply weights.
+    """
+    skin_cluster = bind_from_skin_data(
+        filepath,
+        geometry,
+        name=name,
+        error_on_topology_change=error_on_topology_change,
+        influence_map=influence_map,
+        local_bind=local_bind,
+    )
+    skin_weight_data = load_skin_weight_data(filepath)
+    apply_skin_weight_data(
+        skin_weight_data, geometry, influence_map=influence_map, skin_cluster=str(skin_cluster)
+    )
+
+    log.info(f"Loaded yskin file for {geometry} from {filepath}")
+    return skin_cluster
+
+
 def skin_and_apply_ng_weights(
     filepath: Path,
     mesh: str,
@@ -151,35 +274,66 @@ def skin_and_apply_ng_weights(
     """
     Skin geometry using influences from an ngSkinTools file and apply weights.
     """
-    if not filepath.exists():
-        raise FileNotFoundError(f"{filepath} doesn't exist")
-    skin_bind_data = _get_bind_data(filepath)
-    _validate_topology(mesh, skin_bind_data, error_on_topology_change)
-
-    relative_space_mode = (
-        SkinClusterRelativeSpaceMode.CUSTOM if local_bind else SkinClusterRelativeSpaceMode.WORLD
+    skin_cluster = bind_from_ng_data(
+        filepath,
+        mesh,
+        name=name,
+        error_on_topology_change=error_on_topology_change,
+        local_bind=local_bind,
     )
-
-    if skin_bind_data is not None:
-        skin_cluster = skin_geometry_from_bind_data(mesh, skin_bind_data, name=name)
-    else:
-        influence_paths = get_influences_from_ng_skin_weights(filepath)
-        influence_names = [get_short_name(path) for path in influence_paths]
-
-        valid_influences = _validate_influences(
-            influence_names,
-            mesh,
-        )
-
-        skin_cluster = skin_geometry(
-            valid_influences, mesh, name=name, relative_space_mode=relative_space_mode
-        )
-        log.info(f"Skinned {mesh} to {format_item_count(len(valid_influences), 'joint')}")
-
     apply_ng_skin_weights(filepath, mesh)
     log.info(f"Loaded ng skin file for {mesh} from {filepath}")
 
     return skin_cluster
+
+
+def bind_skin_from_directories(
+    directories: Sequence[Path],
+    geometry: Sequence[str],
+    *,
+    skip_skinned_geometry: bool = True,
+    error_on_topology_change: bool = True,
+    fallback_skinning: Callable[[str], str] | None = None,
+    geo_to_filename: Callable[[str], str] | None = None,
+    geo_to_skincluster: Callable[[str], str] | None = None,
+    local_bind: bool = True,
+) -> list[SkinBinding]:
+    bindings: list[SkinBinding] = []
+    with progress_step("Skin Models", total=len(geometry)) as progress:
+        for geo in geometry:
+            with progress_step(geo):
+                if skip_skinned_geometry and get_skin_clusters(geo):
+                    continue
+                skinned: bool = False
+                for directory in directories:
+                    geo_mapped_file = geo_to_filename(geo) if geo_to_filename is not None else geo
+                    skin_cluster_name = (
+                        geo_to_skincluster(geo) if geo_to_skincluster is not None else None
+                    )
+                    for suffix in ("json", "yskin"):
+                        skin_filepath = directory / f"{geo_mapped_file}.{suffix}"
+                        if skin_filepath.exists():
+                            skin_cluster = bind_from_file(
+                                skin_filepath,
+                                geo,
+                                error_on_topology_change=error_on_topology_change,
+                                name=skin_cluster_name,
+                                local_bind=local_bind,
+                            )
+                            binding = SkinBinding(geo, skin_cluster, skin_filepath)
+                            bindings.append(binding)
+                            skinned = True
+                            break
+                if not skinned:
+                    if fallback_skinning is not None:
+                        skin_cluster = SkinClusterNode.from_existing(fallback_skinning(geo))
+                        binding = SkinBinding(geo, skin_cluster, None)
+                        bindings.append(binding)
+                    else:
+                        log.warning(
+                            f"Couldn't find a skin file named '{geo_mapped_file}' for {geometry} in any of the checked directories: {directories}"
+                        )
+    return bindings
 
 
 def apply_skin_data_from_directories(

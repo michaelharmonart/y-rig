@@ -25,22 +25,23 @@
         "/skin_geometry": {
             "instance": "",
             "child_order": [
-                "viz_shape"
+                "viz_shape",
+                "apply_weights"
             ],
             "attrs": {
                 "allow_topology_change": {
                     "type": "bool",
                     "value": "False"
                 },
+                "bindings": {
+                    "comment": "Mapping of geo to the skin cluster created for it and the resolved weights file.",
+                    "type": "dict",
+                    "value": "{}"
+                },
                 "bypass_shapes": {
                     "comment": "When True, the skin cluster will be connected directly to the last deformer in the chain and bypass any shapes inbetween. This makes sculpting PSDs with multiple layers of deformation possible.",
                     "type": "bool",
                     "value": "True"
-                },
-                "created_skin_clusters": {
-                    "comment": "Mapping of geo to the skin cluster created for it.",
-                    "type": "dict",
-                    "value": "{}"
                 },
                 "def_layer_name": {},
                 "def_set": {
@@ -99,7 +100,7 @@
                 }
             },
             "code": [
-                "from yrig.skin import skin_and_apply_weights_from_directories",
+                "from yrig.skin import bind_skin_from_directories",
                 "from yrig.skin.core import skin_geometry",
                 "from yrig.name import natural_sort_key",
                 "",
@@ -112,11 +113,6 @@
                 "geo_list = ${geo_list}",
                 "geo_to_skin = geo_list if geo_list else  yrig.sets.get_set_members(\"${geo_set}\", flatten=True)",
                 "",
-                "def _fallback_skin(geometry: str) -> str:",
-                "    skin_cluster = skin_geometry(def_joints, geometry, dual_quaternion=${dual_quaternion})",
-                "    log.info(f\"Default skinned {geometry}\")",
-                "    return str(skin_cluster)",
-                "",
                 "strip_suffix = \"${strip_suffix}\"",
                 "def _geo_to_filename(geometry: str) -> str:",
                 "    return geometry.removesuffix(strip_suffix)",
@@ -127,8 +123,19 @@
                 "    else:",
                 "        return f\"{geometry}_SC\"",
                 "",
+                "def _fallback_skin(geometry: str) -> str:",
+                "    skin_cluster = skin_geometry(",
+                "        def_joints, ",
+                "        geometry, ",
+                "        dual_quaternion=${dual_quaternion},",
+                "        name=_geo_to_skin_cluster(geometry),",
+                "    )",
+                "    log.info(f\"Default skinned {geometry}\")",
+                "    return str(skin_cluster)",
+                "",
+                "",
                 "skin_directories = [Path(dir) for dir in ${resolved_skin_directories}]",
-                "geo_to_skin_cluster = skin_and_apply_weights_from_directories(",
+                "bindings = bind_skin_from_directories(",
                 "    skin_directories, ",
                 "    geo_to_skin, ",
                 "    fallback_skinning=_fallback_skin if ${fallback_skinning} else None, ",
@@ -138,15 +145,30 @@
                 "    skip_skinned_geometry=${skip_skinned},",
                 "    local_bind=${local_bind},",
                 ")",
-                "    ",
-                "self.created_skin_clusters = {geo: str(sc) for geo, sc in geo_to_skin_cluster.items()}   ",
-                "    ",
-                "if ${bypass_shapes}:",
-                "    for skin_cluster in geo_to_skin_cluster.values():${The relative path to the main directory for this rig's build files}",
-                "        sc_input_attr = f\"{skin_cluster}.input[0].inputGeometry\"",
-                "        previous_deformer_output = yrig.deformer.previous_deformer_output(sc_input_attr)",
-                "        if previous_deformer_output is not None:",
-                "            cmds.connectAttr(str(previous_deformer_output), sc_input_attr, force=True)"
+                "self.bindings = {binding.geometry: (str(binding.skin_cluster), binding.weights_file) for binding in bindings}",
+                ""
+            ]
+        },
+        "/skin_geometry/apply_weights": {
+            "attrs": {
+                "init_ng_layers": {
+                    "type": "bool",
+                    "value": "True"
+                }
+            },
+            "code": [
+                "from yrig.progress import progress_step",
+                "",
+                "bindings = self.bindings",
+                "",
+                "with progress_step(\"Apply Skin Weights\", total=len(bindings)) as progress:          ",
+                "    for geo, (skin_cluster, filepath) in bindings.items():",
+                "        with progress_step(geo):",
+                "            if filepath is not None:",
+                "                yrig.skin.apply_weights_file(filepath, geo, skin_cluster=skin_cluster)",
+                "            else:",
+                "                if ${init_ng_layers}:",
+                "                    yrig.skin.ng.init_ng_layers(geo)"
             ]
         },
         "/skin_geometry/viz_shape": {
@@ -165,10 +187,8 @@
                 }
             },
             "code": [
-                "geo_to_skin_clusters = ${created_skin_clusters}",
-                "",
                 "if ${create_viz_shape}:",
-                "    for geo, skin_cluster in geo_to_skin_clusters.items():",
+                "    for geo, (skin_cluster, filepath) in self.bindings.items():",
                 "        source_shape = yrig.shape.get_shape(geo)",
                 "        viz_geo = yrig.transform.create_transform(",
                 "            name=f\"{geo}${viz_shape_suffix}\",",

@@ -19,6 +19,7 @@
     },
     "meta_data": {
         "collapse": {
+            "/apply/deformation/face/skin": true,
             "/apply/deformation/main/psd/arms": true,
             "/apply/deformation/main/psd/body/arms": true,
             "/apply/deformation/main/psd/body/hands": true,
@@ -29,6 +30,7 @@
             "/apply/deformation/main/psd/face/mouth": true,
             "/apply/deformation/main/psd/hands": true,
             "/apply/deformation/main/psd/legs": true,
+            "/apply/deformation/main/skin": true,
             "/build/left": false,
             "/build/left/ear": true,
             "/build/left/eye": true,

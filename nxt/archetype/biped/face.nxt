@@ -44,6 +44,8 @@
         "/apply/deformation/face/skin": {
             "instance": "/skin_geometry",
             "child_order": [
+                "viz_shape",
+                "apply_weights",
                 "split"
             ],
             "attrs": {

@@ -10,6 +10,8 @@ from . import apply, core, export, ng, serialize, split, visualize
 from .apply import (
     apply_ng_weights,
     apply_weights,
+    apply_weights_file,
+    bind_skin_from_directories,
     skin_and_apply_ng_weights,
     skin_and_apply_weights,
     skin_and_apply_weights_from_directories,
@@ -25,7 +27,9 @@ __all__ = [
     "apply",
     "apply_ng_weights",
     "apply_weights",
+    "apply_weights_file",
     "batch_export_skin_data",
+    "bind_skin_from_directories",
     "core",
     "export",
     "export_skin_data",

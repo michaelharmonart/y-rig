@@ -81,6 +81,29 @@ def require_ng_skin(func: Callable[P, R]) -> Callable[P, R]:
 
 
 @require_ng_skin
+def set_mirror_config(target: str) -> None:
+    # Set a sane default mirror config
+    mirror = ng.mirror.Mirror(target)
+    mirror.axis = "x"
+
+    mapper: InfluenceMapping = mirror.build_influences_mapper()
+    mapper.config.globs = [("*_L*", "*_R*")]
+    mapper.config.use_name_matching = True
+    mapper.config.use_distance_matching = False
+    mapper.config.use_label_matching = False
+    mapper.config.use_dg_link_matching = True
+
+    mirror.save_influences_mapper(mapper)
+    mirror.recalculate_influences_mapping()
+
+
+@require_ng_skin
+def init_ng_layers(geometry: str) -> None:
+    ng.init_layers(geometry)
+    set_mirror_config(geometry)
+
+
+@require_ng_skin
 def has_ng_layer_data(geometry: str) -> bool:
     """Return whether ngSkinTools2 layers are initialized on the geometry."""
     return ng.get_layers_enabled(geometry)
@@ -170,20 +193,7 @@ def apply_ng_skin_weights(weights_file: Path, geometry: str) -> None:
         vertex_transfer_mode=ng.transfer.VertexTransferMode.vertexId,
         influences_mapping_config=config,
     )
-
-    # Set a sane default mirror config
-    mirror = ng.mirror.Mirror(geometry)
-    mirror.axis = "x"
-
-    mapper: InfluenceMapping = mirror.build_influences_mapper()
-    mapper.config.globs = [("*_L*", "*_R*")]
-    mapper.config.use_name_matching = True
-    mapper.config.use_distance_matching = False
-    mapper.config.use_label_matching = False
-    mapper.config.use_dg_link_matching = True
-
-    mirror.save_influences_mapper(mapper)
-    mirror.recalculate_influences_mapping()
+    set_mirror_config(geometry)
 
 
 @require_ng_skin
