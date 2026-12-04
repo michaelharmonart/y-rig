@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from yrig.control import create_control
+from yrig.control import create_control, set_override_color
 from yrig.control.core import Control
 from yrig.joint import create_joint
 
@@ -18,6 +18,7 @@ class Clav:
     def __init__(
         self,
         guides: GuideInfo,
+        control_color: tuple,
         control_space: list,
         part: str = "clav",
         side: str = "L",
@@ -43,6 +44,7 @@ class Clav:
         self.control_size = control_size
         self.control_rot = control_rot
         self.control_offset = control_offset
+        self.control_color = control_color
 
     # -------------------
     # Build steps
@@ -63,8 +65,9 @@ class Clav:
             transform=self.guides.name,
             size=self.rig_size * self.control_size,
             control_shape=self.control_shape,
-            direction="y",
+            direction="x",
         )
+        set_override_color(control=self.clav_ctrl, color=self.control_color)
 
         # joints
 
@@ -75,6 +78,7 @@ class Clav:
             transform=self.clav_ctrl.transform,
             connect=True,
             parent=self.joint_parent,
+            dont_mirror=False,
         )
 
         clav_info = ModuleInfo(control=self.clav_ctrl, joint=self.clav_joint)
