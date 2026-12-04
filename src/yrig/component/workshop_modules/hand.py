@@ -89,23 +89,6 @@ class Hand:
         self.auto_pv_angle_range = auto_pv_angle_range
         self.auto_pv_distance = auto_pv_distance
 
-    @classmethod
-    def preview(cls, part: str, side: str, guides: list[str], settings: dict) -> dict:
-        if not guides:
-            return {"controls": [], "joints": [], "output_control": None, "output_joint": None}
-        fk = settings.get("fk_control_name") or f"FK_{part}_{side}"
-        ik = settings.get("ik_control_name") or f"IK_{part}_{side}"
-        ik_off = settings.get("ik_offset_name") or f"IK_{part}_off_{side}"
-        prop = settings.get("prop_control_name") or f"prop_{side}"
-        joints = [f"def_{part}_{side}_jnt"]
-        controls = [f"{name}_ctrl" for name in (fk, ik, ik_off, prop)]
-        return {
-            "controls": controls,
-            "joints": joints,
-            "output_control": controls[2],
-            "output_joint": joints[0],
-        }
-
     def build(self) -> ModuleInfo:
         prep = module_prep(part=self.part, parent=self.parent, side=self.side, fkik=True, gut=True)
         self.main_grp = prep.main_grp
@@ -207,7 +190,7 @@ class Hand:
         )
 
         self.bind_jnt = create_joint(
-            name=f"def_{self.part}_{self.side}",
+            name=f"{self.part}_{self.side}",
             transform=self.switch_joints[0],
             parent=self.joint_parent,
             connect=True,
