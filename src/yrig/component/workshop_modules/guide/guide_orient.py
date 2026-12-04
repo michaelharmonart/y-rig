@@ -1,12 +1,10 @@
-from yrig.transform.orientation import convert_matrix_axes
-
-
 from dataclasses import dataclass
+from itertools import pairwise
 
-import maya.cmds as cmds
+from maya import cmds
 from maya.api.OpenMaya import MMatrix, MVector
 
-from itertools import pairwise
+from yrig.transform.orientation import convert_matrix_axes
 
 
 @dataclass
