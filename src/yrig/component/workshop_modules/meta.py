@@ -109,7 +109,7 @@ class Metacarpal:
                 translate_blend.output.connect_to(f"{sdk}.translate")
 
             joint = create_joint(
-                name=f"def_{guide.descriptor}",
+                name=f"{guide.descriptor}",
                 transform=ctrl.transform,
                 connect=True,
                 parent=self.joint_parent,

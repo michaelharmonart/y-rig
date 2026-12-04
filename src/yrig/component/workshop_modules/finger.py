@@ -128,7 +128,7 @@ class Finger:
                     cmds.connectAttr(f"{self.roll_ctrl.transform}.rotateY", f"{sdk}.rotateY")
             # joints
             joint = create_joint(
-                name=f"def_{guide.descriptor}",
+                name=f"{guide.descriptor}",
                 transform=ctrl.transform,
                 connect=True,
                 parent=jnt_par,
