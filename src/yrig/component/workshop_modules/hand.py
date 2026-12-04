@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from maya import cmds
 
 from yrig.component.workshop_modules.biped_limb.core import LimbMoudleInfo
-from yrig.control import create_control
+from yrig.control import create_control, set_override_color
 from yrig.control.core import Control
 from yrig.joint import create_joint
 from yrig.transform import matrix_constraint
@@ -23,6 +23,7 @@ class ModuleInfo:
 class Hand:
     def __init__(
         self,
+        control_color: tuple,
         arm_info: LimbMoudleInfo,
         guides: GuideInfo,
         joint_parent: str,
@@ -88,6 +89,7 @@ class Hand:
         self.sub_control_color = sub_control_color or ("SubLeft" if side == "L" else "SubRight")
         self.auto_pv_angle_range = auto_pv_angle_range
         self.auto_pv_distance = auto_pv_distance
+        self.control_color = control_color
 
     def build(self) -> ModuleInfo:
         prep = module_prep(part=self.part, parent=self.parent, side=self.side, fkik=True, gut=True)
@@ -117,6 +119,7 @@ class Hand:
             control_shape=self.fk_control_shape,
             direction="x",
         )
+        set_override_color(control=fk_ctrl, color=self.control_color)
         fk_jnt = create_joint(
             name=f"FK_{self.part}_{self.side}",
             transform=fk_ctrl.transform,
@@ -146,6 +149,7 @@ class Hand:
             control_shape=self.ik_control_shape,
             direction="x",
         )
+        set_override_color(control=self.ik_hand_piv, color=self.control_color)
         self.ik_controls.append(self.ik_hand_piv)
         self.controls.append(self.ik_hand_piv)
         self.ik_hand = create_control(
@@ -156,6 +160,7 @@ class Hand:
             control_shape=self.ik_offset_shape,
             direction="x",
         )
+        set_override_color(control=self.ik_hand, color=self.control_color)
         self.ik_controls.append(self.ik_hand)
         self.controls.append(self.ik_hand)
         module_space(space_list=self.ik_control_space, control=self.ik_hand_piv)
@@ -180,6 +185,7 @@ class Hand:
             control_shape=self.prop_shape,
             direction="x",
         )
+        set_override_color(control=self.prop, color=self.control_color)
         matrix_constraint(
             source_transform=self.switch_joints[0], constrain_transform=self.prop.offset
         )

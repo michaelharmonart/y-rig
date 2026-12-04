@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from maya import cmds
 
-from yrig.control import create_control
+from yrig.control import create_control, set_override_color
 from yrig.control.core import Control
 from yrig.joint import create_joint
 from yrig.skin.split.tag import tag_for_weight_split
@@ -20,6 +20,7 @@ class ModuleInfo:
 class Finger:
     def __init__(
         self,
+        control_color: tuple,
         part: str = "chain",
         side: str = "M",
         parent: str = "components",
@@ -79,6 +80,7 @@ class Finger:
         self.roll_control_offset_scale = roll_control_offset_scale
         self.control_direction = control_direction
         self.split_weights = split_weights
+        self.control_color = control_color
 
     # -------------------
     # Build steps
@@ -103,6 +105,7 @@ class Finger:
                 control_shape=self.roll_control_shape,
                 direction="x",
             )
+            set_override_color(control=self.roll_ctrl, color=self.control_color)
             module_space(control=self.roll_ctrl, space_list=self.control_space)
 
         jnt_par = self.joint_parent
@@ -118,6 +121,7 @@ class Finger:
                 control_shape=self.main_control_shape,
                 direction="x",
             )
+            set_override_color(control=ctrl, color=self.control_color)
             sdk = create_transform(
                 name=f"{guide.descriptor}_SDK", parent=ctrl.offset, transform=ctrl.transform
             )

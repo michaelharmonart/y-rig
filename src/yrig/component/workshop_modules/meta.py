@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from yrig.control import create_control
+from yrig.control import create_control, set_override_color
 from yrig.control.core import Control
 from yrig.joint import create_joint
 from yrig.maya_api.node import BlendColorsNode
@@ -19,6 +19,7 @@ class ModuleInfo:
 class Metacarpal:
     def __init__(
         self,
+        control_color: tuple,
         part: str = "metacarpal",
         side: str = "M",
         parent: str = "components",
@@ -56,6 +57,7 @@ class Metacarpal:
         self.control_direction = control_direction
         self.main_control_color = main_control_color or ("Left" if side == "L" else "Right")
         self.sub_control_color = sub_control_color or ("SubLeft" if side == "L" else "SubRight")
+        self.control_color = control_color
 
     def build(self) -> ModuleInfo:
         prep = module_prep(part=self.part, parent=self.parent, side=self.side, fkik=False, gut=True)
@@ -75,6 +77,7 @@ class Metacarpal:
                 control_shape=self.roll_control_shape,
                 direction="x",
             )
+            set_override_color(control=self.roll_ctrl, color=self.control_color)
             weights = (
                 [i / (len(self.guides) - 1) for i in range(len(self.guides))]
                 if len(self.guides) > 1
@@ -92,6 +95,7 @@ class Metacarpal:
                 control_shape=self.control_shape,
                 direction="x",
             )
+            set_override_color(control=ctrl, color=self.control_color)
             sdk = create_transform(
                 name=f"{guide.descriptor}_SDK", parent=ctrl.offset, transform=ctrl.transform
             )

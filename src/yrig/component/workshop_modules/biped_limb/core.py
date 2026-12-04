@@ -1,3 +1,4 @@
+from yrig.control import set_override_color
 from dataclasses import dataclass
 from typing import Literal, cast
 
@@ -51,6 +52,7 @@ class BipedLimb:
     def __init__(
         self,
         guides: list,
+        control_color: tuple,
         fk_control_space: list,
         ik_root_control_space: list,
         ik_pv_control_space: list,
@@ -100,6 +102,7 @@ class BipedLimb:
         self.twist_joints = twist_joints
         self.primary_axis: Axis = primary_axis
         self.secondary_axis: Axis = secondary_axis
+        self.control_color = control_color
 
         self.control_direction = cast(
             ControlDirection,
@@ -170,6 +173,7 @@ class BipedLimb:
                 control_shape=self.fk_ctrl_shapes,
                 direction=self.control_direction,
             )
+            set_override_color(control=ctrl, color=self.control_color)
 
             fk_jnt = create_joint(
                 name=f"FK_{jnt.descriptor}",
@@ -223,6 +227,7 @@ class BipedLimb:
             control_shape=self.ik_ctrl_shapes,
             direction=self.control_direction,
         )
+        set_override_color(control=self.ik_root_ctrl, color=self.control_color)
         module_space(space_list=self.ik_root_control_space, control=self.ik_root_ctrl)
         self.controls.append(self.ik_root_ctrl)
         self.ik_controls.append(self.ik_root_ctrl)
@@ -238,6 +243,7 @@ class BipedLimb:
             control_shape=self.pv_ctrl_shapes,
             direction=self.control_direction,
         )
+        set_override_color(control=self.ik_pv_ctrl, color=self.control_color)
 
         if self.auto_pv_space:
             pv_driven = create_transform(
@@ -293,6 +299,8 @@ class BipedLimb:
             self.ik_controls.append(self.ik_end_ctrl)
             cmds.hide(self.ik_end_ctrl.transform)
             self.ik_hook = self.ik_end_ctrl.transform
+
+        set_override_color(control=self.ik_end_ctrl, color=self.control_color)
 
         # self.fkik_switch(controls=self.controls)
         self.FK_IK_Switch = fkik_switch(

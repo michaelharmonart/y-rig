@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from maya import cmds
 from maya.api.OpenMaya import MMatrix, MPoint, MVector
 
-from yrig.control import Control, create_control
+from yrig.control import Control, create_control, set_override_color
 from yrig.joint import create_joint
 from yrig.maya_api.node import QuatToEulerNode
 from yrig.name import get_side
@@ -536,6 +536,7 @@ def create_twist_control(
         control_shape=control_shape,
         direction=primary_axis.lower(),  # type:ignore
     )
+    set_override_color(control=control, color=(0.550, 0.550, 0.550))
 
     cmds.delete(midpoint.name)
 
