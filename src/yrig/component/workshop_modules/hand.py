@@ -46,7 +46,7 @@ class Hand:
         prop_control_size: float = 1 / 32,
         ik_offset_position: tuple[float, float, float] = (0.0, 0.0, -0.4),
         prop_position: tuple[float, float, float] = (0.1, 0.0, 0.0),
-        control_direction: str = "y",
+        control_direction: str = "x",
         fk_control_name: str | None = None,
         ik_control_name: str | None = None,
         ik_offset_name: str | None = None,
@@ -115,6 +115,7 @@ class Hand:
             transform=self.guides.name,
             size=self.rig_size * self.fk_control_size,
             control_shape=self.fk_control_shape,
+            direction="x",
         )
         fk_jnt = create_joint(
             name=f"FK_{self.part}_{self.side}",
@@ -143,6 +144,7 @@ class Hand:
             transform=self.guides.name,
             size=self.rig_size * self.ik_control_size,
             control_shape=self.ik_control_shape,
+            direction="x",
         )
         self.ik_controls.append(self.ik_hand_piv)
         self.controls.append(self.ik_hand_piv)
@@ -152,6 +154,7 @@ class Hand:
             transform=self.guides.name,
             size=self.rig_size * self.ik_offset_size,
             control_shape=self.ik_offset_shape,
+            direction="x",
         )
         self.ik_controls.append(self.ik_hand)
         self.controls.append(self.ik_hand)
@@ -175,6 +178,7 @@ class Hand:
             transform=self.guides.name,
             size=self.rig_size * self.prop_control_size,
             control_shape=self.prop_shape,
+            direction="x",
         )
         matrix_constraint(
             source_transform=self.switch_joints[0], constrain_transform=self.prop.offset
@@ -194,6 +198,7 @@ class Hand:
             transform=self.switch_joints[0],
             parent=self.joint_parent,
             connect=True,
+            dont_mirror=False,
         )
 
         return ModuleInfo(

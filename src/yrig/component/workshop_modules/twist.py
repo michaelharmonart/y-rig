@@ -392,6 +392,7 @@ def create_twist_joints(
             transform=start_joint,
             parent=start_joint,
             connect=False,
+            # dont_mirror=False,
         )
 
         cmds.setAttr(

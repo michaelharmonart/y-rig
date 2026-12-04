@@ -37,7 +37,7 @@ class Finger:
         main_control_size_scale: float = 1 / 32,
         roll_control_size_scale: float = 1 / 64,
         roll_control_offset_scale: float = -1 / 16,
-        control_direction: str = "y",
+        control_direction: str = "x",
         split_weights: bool = False,
     ):
         self.part: str = part
@@ -101,6 +101,7 @@ class Finger:
                 transform=self.guides[0].name,
                 size=self.rig_size * self.roll_control_size_scale,
                 control_shape=self.roll_control_shape,
+                direction="x",
             )
             module_space(control=self.roll_ctrl, space_list=self.control_space)
 
@@ -115,6 +116,7 @@ class Finger:
                 transform=guide.name,
                 size=self.rig_size * self.main_control_size_scale,
                 control_shape=self.main_control_shape,
+                direction="x",
             )
             sdk = create_transform(
                 name=f"{guide.descriptor}_SDK", parent=ctrl.offset, transform=ctrl.transform
@@ -132,6 +134,7 @@ class Finger:
                 transform=ctrl.transform,
                 connect=True,
                 parent=jnt_par,
+                dont_mirror=False,
             )
             self.chain_joints.append(joint)
             jnt_par = joint

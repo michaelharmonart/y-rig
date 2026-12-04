@@ -34,7 +34,7 @@ class Metacarpal:
         roll_control_shape: str = "circle",
         roll_control_offset: tuple[float, float, float] = (-1 / 16, 0.0, 0.0),
         roll_control_name: str = "expresion",
-        control_direction: str = "y",
+        control_direction: str = "x",
         main_control_color: str | None = None,
         sub_control_color: str | None = None,
     ):
@@ -73,6 +73,7 @@ class Metacarpal:
                 transform=self.guides[0].name,
                 size=self.rig_size * self.roll_control_size,
                 control_shape=self.roll_control_shape,
+                direction="x",
             )
             weights = (
                 [i / (len(self.guides) - 1) for i in range(len(self.guides))]
@@ -89,6 +90,7 @@ class Metacarpal:
                 transform=guide.name,
                 size=self.rig_size * self.control_size,
                 control_shape=self.control_shape,
+                direction="x",
             )
             sdk = create_transform(
                 name=f"{guide.descriptor}_SDK", parent=ctrl.offset, transform=ctrl.transform
@@ -113,6 +115,7 @@ class Metacarpal:
                 transform=ctrl.transform,
                 connect=True,
                 parent=self.joint_parent,
+                dont_mirror=False,
             )
             self.metacarpal_joints.append(joint)
             module_space(control=ctrl, space_list=self.control_space)

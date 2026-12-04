@@ -5,14 +5,32 @@ def convert_matrix_axes(
     matrix: MMatrix,
     source_axes: str | tuple[str, str, str] = "yxz",
     target_axes: str | tuple[str, str, str] = "xyz",
+    preserve_handedness: bool = True,
 ) -> MMatrix:
     """
-    Convert between signed or unsigned axis conventions.
+    Convert a matrix between local axis conventions.
 
-    Examples:
-        "yxz" -> "xyz"
-        ("-y", "x", "z") -> ("x", "y", "z")
+    Supports signed and unsigned axis conventions.
+
+    Args:
+        matrix:
+            Original transformation matrix.
+
+        source_axes:
+            Original primary, secondary, and tertiary axes.
+
+        target_axes:
+            Desired primary, secondary, and tertiary axes.
+
+        preserve_handedness:
+            If True, preserve the original matrix handedness.
+            If False, force a right-handed coordinate system.
+
+    Returns:
+        Converted transformation matrix with its original
+        world-space position preserved.
     """
+
     source_axes = tuple(source_axes)  # type:ignore
     target_axes = tuple(target_axes)  # type:ignore
 
@@ -22,6 +40,23 @@ def convert_matrix_axes(
 
     matrix = MMatrix(matrix)
 
+    # --------------------------------------------------
+    # Original matrix handedness
+    # --------------------------------------------------
+
+    original_determinant = matrix.det3x3()
+
+    if abs(original_determinant) < 1e-8:
+        raise ValueError("Cannot convert a singular matrix.")
+
+    original_sign = -1.0 if original_determinant < 0.0 else 1.0
+
+    desired_sign = original_sign if preserve_handedness else 1.0
+
+    # --------------------------------------------------
+    # Original local axes
+    # --------------------------------------------------
+
     original_vectors = {
         "x": MVector(matrix[0], matrix[1], matrix[2]),
         "y": MVector(matrix[4], matrix[5], matrix[6]),
@@ -30,7 +65,15 @@ def convert_matrix_axes(
 
     vectors = {}
 
-    for source, target in zip(source_axes, target_axes, strict=False):
+    # --------------------------------------------------
+    # Remap local axes
+    # --------------------------------------------------
+
+    for source, target in zip(
+        source_axes,
+        target_axes,
+        strict=True,
+    ):
         source_name = source.removeprefix("-")
         target_name = target.removeprefix("-")
 
@@ -44,12 +87,21 @@ def convert_matrix_axes(
 
         vectors[target_name] = vector
 
-    # Maintain a right-handed coordinate system.
+    # --------------------------------------------------
+    # Preserve the requested handedness
+    # --------------------------------------------------
+
     determinant = (vectors["x"] ^ vectors["y"]) * vectors["z"]
 
-    if determinant < 0.0:
+    current_sign = -1.0 if determinant < 0.0 else 1.0
+
+    if current_sign != desired_sign:
         tertiary = target_axes[2].removeprefix("-")
         vectors[tertiary] *= -1.0
+
+    # --------------------------------------------------
+    # Reconstruct the matrix
+    # --------------------------------------------------
 
     x = vectors["x"]
     y = vectors["y"]

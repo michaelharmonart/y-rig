@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Literal, cast
 
 from maya import cmds
 
@@ -16,6 +17,9 @@ from yrig.transform.constraint import matrix_constraint
 from yrig.transform.utils import create_transform
 
 from .stretch import build_stretchy_ik
+
+Axis = Literal["X", "Y", "Z"]
+ControlDirection = Literal["x", "y", "z", "-x", "-y", "-z"]
 
 
 @dataclass
@@ -68,6 +72,8 @@ class BipedLimb:
         twist_count: int = 4,
         auto_pv_space: bool = False,
         twist_joints: bool = True,
+        primary_axis: Axis = "X",
+        secondary_axis: Axis = "Y",
     ):
         self.part: str = part
         self.side: str = side
@@ -92,6 +98,13 @@ class BipedLimb:
         self.twist_count = twist_count
         self.auto_pv_space = auto_pv_space
         self.twist_joints = twist_joints
+        self.primary_axis: Axis = primary_axis
+        self.secondary_axis: Axis = secondary_axis
+
+        self.control_direction = cast(
+            ControlDirection,
+            self.primary_axis.lower(),
+        )
 
     def build(self) -> LimbMoudleInfo:
 
@@ -155,7 +168,7 @@ class BipedLimb:
                 transform=jnt.name,
                 size=self.rig_size / 6,
                 control_shape=self.fk_ctrl_shapes,
-                direction="y",
+                direction=self.control_direction,
             )
 
             fk_jnt = create_joint(
@@ -208,7 +221,7 @@ class BipedLimb:
             transform=self.ik_handle.start_joint,
             size=self.rig_size / 8,
             control_shape=self.ik_ctrl_shapes,
-            direction="y",
+            direction=self.control_direction,
         )
         module_space(space_list=self.ik_root_control_space, control=self.ik_root_ctrl)
         self.controls.append(self.ik_root_ctrl)
@@ -223,7 +236,7 @@ class BipedLimb:
             transform=self.ik_handle.pole_vector,
             size=self.rig_size / 10,
             control_shape=self.pv_ctrl_shapes,
-            direction="y",
+            direction=self.control_direction,
         )
 
         if self.auto_pv_space:
@@ -252,7 +265,7 @@ class BipedLimb:
                 transform=self.guides[2].name,
                 size=self.rig_size / 8,
                 control_shape=self.ik_ctrl_shapes,
-                direction="y",
+                direction=self.control_direction,
             )
             cmds.parentConstraint(self.ik_end_ctrl.transform, self.ik_handle.handle)
 
@@ -270,7 +283,7 @@ class BipedLimb:
                 transform=self.guides[2].name,
                 size=self.rig_size / 8,
                 control_shape=self.ik_ctrl_shapes,
-                direction="y",
+                direction=self.control_direction,
             )
             cmds.parentConstraint(self.ik_end_ctrl.transform, self.ik_handle.handle)
             cmds.orientConstraint(
@@ -373,7 +386,11 @@ class BipedLimb:
         # bind chain
         for jnt in self.guides:
             bind_jnt = create_joint(
-                name=f"{jnt.descriptor}", transform=jnt.name, parent=jnt_par, connect=False
+                name=f"{jnt.descriptor}",
+                transform=jnt.name,
+                parent=jnt_par,
+                connect=False,
+                dont_mirror=False,
             )
             self.bind_joints.append(bind_jnt)
             jnt_par = bind_jnt
@@ -393,7 +410,7 @@ class BipedLimb:
                     start_joint=self.bind_joints[i],
                     end_joint=self.bind_joints[i + 1],
                     twist_count=self.twist_count,
-                    primary_axis="Y",
+                    primary_axis="X",
                     cst_parent=self.guts,
                     mid_control=True,
                     control_parent=self.bend_control_grp,
@@ -458,7 +475,7 @@ class BipedLimb:
         cmds.pointConstraint(self.switch_joints[0], self.swing_joint)
 
         # Determine the joint's primary direction.
-        primary_sign = -1 if cmds.getAttr(f"{self.switch_joints[1]}.translateY") < 0 else 1
+        primary_sign = -1 if cmds.getAttr(f"{self.switch_joints[1]}.translateX") < 0 else 1
 
         # Aim toward the next joint, removing axial twist.
         cmds.aimConstraint(

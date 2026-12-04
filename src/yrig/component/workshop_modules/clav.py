@@ -63,7 +63,7 @@ class Clav:
             transform=self.guides.name,
             size=self.rig_size * self.control_size,
             control_shape=self.control_shape,
-            direction="y",
+            direction="x",
         )
 
         # joints
@@ -75,6 +75,7 @@ class Clav:
             transform=self.clav_ctrl.transform,
             connect=True,
             parent=self.joint_parent,
+            dont_mirror=False,
         )
 
         clav_info = ModuleInfo(control=self.clav_ctrl, joint=self.clav_joint)
