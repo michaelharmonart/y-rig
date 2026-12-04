@@ -1,4 +1,3 @@
-from yrig.control import set_override_color
 from dataclasses import dataclass
 from typing import Literal, cast
 
@@ -12,6 +11,7 @@ from yrig.component.workshop_modules.ik import (
 )
 from yrig.component.workshop_modules.module_shared import fkik_switch, module_prep, module_space
 from yrig.component.workshop_modules.twist import create_twist
+from yrig.control import set_override_color
 from yrig.control.core import Control, create_control
 from yrig.joint import create_joint
 from yrig.transform.constraint import matrix_constraint
