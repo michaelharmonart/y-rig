@@ -150,7 +150,7 @@ class Mouth:
             guide=guides.left_corner,
             parent=parent,
             joint_parent=self.def_group,
-            follow=self.mouth_local,
+            follow=self.mouth_slide_mid.slider,
             mouth_surface=self.mouth_surface_local,
         )
         self.mouth_slide_right = MouthSlider(
@@ -158,7 +158,7 @@ class Mouth:
             guide=guides.right_corner,
             parent=parent,
             joint_parent=self.def_group,
-            follow=self.mouth_local,
+            follow=self.mouth_slide_mid.slider,
             mouth_surface=self.mouth_surface_local,
         )
 
