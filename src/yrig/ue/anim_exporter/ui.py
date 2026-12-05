@@ -7,6 +7,7 @@ from .models import (
     AnimationSequence,
     AnimationSettings,
     FrameRange,
+    PublishContext,
 )
 from .naming import (
     resolve_animation_name,
@@ -39,8 +40,14 @@ def get_maya_window() -> None:
 
 
 class AnimationPublisherUI(QtWidgets.QDialog):
-    def __init__(self, parent: QtWidgets.QWidget | None = None):
+    def __init__(
+        self,
+        parent: QtWidgets.QWidget | None = None,
+        publish_context: PublishContext | None = None,
+    ):
         super().__init__(parent or get_maya_window())
+
+        self.publish_context = publish_context
 
         self.setObjectName(WINDOW_NAME)
         self.setWindowTitle("Animation Publisher")
@@ -204,11 +211,13 @@ class AnimationPublisherUI(QtWidgets.QDialog):
     def _refresh_shot(self) -> None:
         """Refresh shot information from the current context."""
 
-        shot_name = context.get_shot_name()
+        shot_name = context.get_shot_name(self.publish_context)
 
         self.shot_name.setText(shot_name)
 
-        self.export_path.setText(str(context.get_export_directory()))
+        self.export_path.setText(
+            str(context.get_export_directory(self.publish_context))
+        )
 
         if not self.override_name.isChecked():
             self.custom_name.setText(shot_name)
@@ -243,7 +252,10 @@ class AnimationPublisherUI(QtWidgets.QDialog):
 
     def _load_pipeline_range(self) -> None:
         try:
-            frame_range = context.get_pipeline_frame_range()
+            frame_range = context.get_pipeline_frame_range(
+                self.publish_context
+            )
+
             self._set_frame_range(frame_range)
 
         except Exception as error:
@@ -375,7 +387,11 @@ class AnimationPublisherUI(QtWidgets.QDialog):
         settings = load_settings()
 
         if settings is None:
-            settings = AnimationSettings(frame_range=context.get_default_frame_range())
+            settings = AnimationSettings(
+                frame_range=context.get_default_frame_range(
+                    self.publish_context
+                )
+            )
 
         self._set_frame_range(settings.frame_range)
 
@@ -405,7 +421,7 @@ class AnimationPublisherUI(QtWidgets.QDialog):
     def _publish(self) -> None:
         settings = self._collect_settings()
         shot_name = self.shot_name.text()
-        directory = context.get_export_directory()
+        directory = context.get_export_directory(self.publish_context)
 
         try:
             jobs = create_export_jobs(
@@ -461,14 +477,22 @@ class AnimationPublisherUI(QtWidgets.QDialog):
 _window = None
 
 
-def show() -> AnimationPublisherUI:
+_window: AnimationPublisherUI | None = None
+
+
+def show(
+    publish_context: PublishContext | None = None,
+) -> AnimationPublisherUI:
     global _window
 
     if _window is not None:
         _window.close()
         _window.deleteLater()
 
-    _window = AnimationPublisherUI()
+    _window = AnimationPublisherUI(
+        publish_context=publish_context
+    )
+
     _window.show()
 
     return _window

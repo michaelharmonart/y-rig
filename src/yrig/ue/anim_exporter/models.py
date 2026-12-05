@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-
+from pathlib import Path
 
 @dataclass
 class FrameRange:
@@ -34,3 +34,9 @@ class AnimationSettings:
     custom_name: str = ""
 
     namespace: str = ""
+
+@dataclass(frozen=True)
+class PublishContext:
+    shot_name: str
+    export_directory: Path
+    frame_range: FrameRange
