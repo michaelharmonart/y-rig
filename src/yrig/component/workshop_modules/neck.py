@@ -164,6 +164,10 @@ class Neck:
         if last_distance < first_distance:
             self.curve.locator_list.reverse()
 
+        # Ensure numbering always follows the hierarchy.
+        for i, guide in enumerate(self.curve.locator_list, start=1):
+            guide.descriptor = f"{self.part}_{self.side}_{i:02d}"
+
         jnt_par = self.guts
 
         for i, guide in enumerate(self.curve.locator_list):
@@ -185,7 +189,7 @@ class Neck:
             jnt_par = jnt
 
             defjnt = create_joint(
-                name=f"def_{guide.descriptor}",
+                name=f"{guide.descriptor}",
                 transform=guide.name,
                 parent=defjnt_par,
                 connect=False,

@@ -398,7 +398,7 @@ class Spine:
                         parent=zipper_grp,
                         spine_sub=hybrid.sub,
                         side=side,
-                        jnt_parent=self.joint_parent,
+                        jnt_parent=self.cog_joint,
                         guts=self.guts,
                         lower_control_space=[
                             self.cog.transform,
