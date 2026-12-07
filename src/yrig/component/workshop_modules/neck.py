@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from maya import cmds
 
-from yrig.control import create_control
+from yrig.control import create_control, set_override_color
 from yrig.control.core import Control
 from yrig.joint import create_joint
 from yrig.maya_api.node import MultiplyDivideNode
@@ -12,7 +12,7 @@ from yrig.transform.utils import create_transform, get_distance_between
 from .guide.core import GuideInfo, SplineGuideInfo
 from .guide.curve import GuideCurve
 from .ik import build_spline_controls, create_IK_spline
-from .module_shared import create_module_switch, module_prep, module_space
+from .module_shared import fkik_switch, module_prep, module_space
 
 
 @dataclass
@@ -34,7 +34,7 @@ class Neck:
         joint_parent: str = "skel",
         control_space: list | None = None,
         simple_fk: bool = False,
-        divisions: int = 4,
+        divisions: int = 7,
         roll_control_name: str = "autohead",
         roll_control_shape: str = "round_square",
         main_control_shape: str = "circle",
@@ -42,8 +42,10 @@ class Neck:
         main_control_size_scale: float = 0.125,
         roll_shape_offset_scale: float = 1.5,
         roll_shape_rotation: tuple[float, float, float] = (90, 0, 0),
-        control_direction: str = "y",
+        control_direction: str = "x",
         follow_divisor: float = 10.0,
+        create_last: bool = False,
+        start_from_top: bool = False,
     ):
         self.part: str = part
         self.side: str = side
@@ -77,19 +79,24 @@ class Neck:
             self.main_control_color = "Right"
             self.sub_control_color = "SubRight"
         self.control_space = control_space if control_space is not None else []
+        self.create_last = create_last
+        self.start_from_top = start_from_top
 
-    def align_guides(self, guide_01: GuideInfo, guide_02: GuideInfo, flip_y: bool = False) -> None:
-        if guide_01.pos[2] > guide_02.pos[2]:
-            mod = -1
-        else:
-            mod = 1
-        ymod = -1 if flip_y else 1
+    def align_guides(
+        self,
+        guide_01: GuideInfo,
+        guide_02: GuideInfo,
+        flip_x: bool = False,
+    ) -> None:
+
+        mod = -1 if guide_01.pos[2] > guide_02.pos[2] else 1
+        xmod = -1 if flip_x else 1
 
         aim = cmds.aimConstraint(
             guide_02.name,
             guide_01.name,
-            aimVector=(0, 1 * ymod, 0),  # Primary / aim axis = +X
-            upVector=(0, 0, -1 * mod),  # Up axis = +Y
+            aimVector=(xmod, 0, 0),
+            upVector=(0, 0, -mod),
             worldUpType="vector",
             worldUpVector=(0, 1, 0),
             maintainOffset=False,
@@ -135,15 +142,34 @@ class Neck:
             output_names=guide_names,
             ignore_handles=True,
             align_normals=False,
-            primary_axis="+y",
+            primary_axis="+x",
         )
+
+        # Determine which guide should be the root.
+        self.start_guide = self.guides.upper if self.start_from_top else self.guides.lower
+
+        self.end_guide = self.guides.lower if self.start_from_top else self.guides.upper
+
+        first_distance = get_distance_between(
+            self.curve.locator_list[0].name,
+            self.start_guide.name,
+        )
+
+        last_distance = get_distance_between(
+            self.curve.locator_list[-1].name,
+            self.start_guide.name,
+        )
+
+        # Ensure the locator order matches the desired build direction.
+        if last_distance < first_distance:
+            self.curve.locator_list.reverse()
 
         jnt_par = self.guts
 
         for i, guide in enumerate(self.curve.locator_list):
             if guide == self.curve.locator_list[-1]:
                 self.align_guides(
-                    guide_01=guide, guide_02=self.curve.locator_list[i - 1], flip_y=True
+                    guide_01=guide, guide_02=self.curve.locator_list[i - 1], flip_x=True
                 )
                 break
             else:
@@ -178,28 +204,38 @@ class Neck:
             size=self.rig_size * self.roll_control_size_scale,
             control_shape=self.roll_control_shape,
         )
+        set_override_color(control=self.roll_ctrl, color=(0.957, 0.725, 0.259))
 
         mult = (self.divisions / 2) / self.follow_divisor
 
         for attrs in ["X", "Y", "Z"]:
             cmds.setAttr(f"{self.roll_ctrl.offset}.rotate{attrs}", 0)  # type:ignore
-        module_space(control=self.roll_ctrl, space_list=[self.control_space])
+        module_space(control=self.roll_ctrl, space_list=self.control_space)
         self.rot_mult = MultiplyDivideNode.create(name="neck_rot_mult")
         self.trans_mult = MultiplyDivideNode.create(name="neck_trans_mult")
         # The original computed multiplier becomes an editable rig-time parameter.
 
-        rot_follow = cmds.addAttr(
+        rot_follow_name = f"{self.part}_{self.side}_rotation_follow"
+        trans_follow_name = f"{self.part}_{self.side}_translation_follow"
+
+        cmds.addAttr(
             self.roll_ctrl.transform,
-            longName=f"{self.part}_{self.side}_rotation_follow",
+            longName=rot_follow_name,
+            attributeType="double",
             keyable=True,
             defaultValue=mult,
         )
-        trans_follow = cmds.addAttr(
+
+        cmds.addAttr(
             self.roll_ctrl.transform,
-            longName=f"{self.part}_{self.side}_translation_follow",
+            longName=trans_follow_name,
+            attributeType="double",
             keyable=True,
             defaultValue=mult,
         )
+
+        rot_follow = f"{self.roll_ctrl.transform}.{self.part}_{self.side}_rotation_follow"
+        trans_follow = f"{self.roll_ctrl.transform}.{self.part}_{self.side}_translation_follow"
 
         for axis in "xyz":
             # Both follow attributes drive all three multiplier components.
@@ -222,9 +258,11 @@ class Neck:
                 size=self.rig_size * self.main_control_size_scale,
                 control_shape=self.main_control_shape,
             )
+            set_override_color(control=ctrl, color=(0.957, 0.725, 0.259))
             sdk = create_transform(
                 f"fk_{guide.descriptor}_sdk", transform=ctrl.offset, parent=ctrl.offset
             )
+            cmds.parent(ctrl.transform, sdk)
             self.controls.append(ctrl)
             control_par = ctrl.transform
 
@@ -268,7 +306,6 @@ class Neck:
             end_joint=self.ik_joints[-1],
             curve=self.guides.curve.name,
             duplicate_curve=True,
-            curve_parent=self.guts,
             cv_count=3,
         )
 
@@ -285,20 +322,26 @@ class Neck:
 
         # switch ###
 
-        self.spine_switch = create_module_switch(
-            driven=self.switch_joints,
-            drivers={
-                "fk": {"joints": self.fk_joints, "visibility": [self.fk_grp]},
-                "ik": {"joints": self.ik_joints, "visibility": [self.ik_grp]},
-            },
+        # Switch ###
+
+        self.spine_switch = fkik_switch(
+            controls=[
+                *self.controls,
+                *spline_controls.controls,
+            ],
             node_attr=self.main_grp,
             descriptor=f"{self.part}_{self.side}",
+            fk_grp=self.fk_grp,
+            ik_grp=self.ik_grp,
+            fk_joints=self.fk_joints,
+            ik_joints=self.ik_joints,
+            switch_joints=self.switch_joints,
         )
 
-        for control in [control.transform for control in spline_controls.controls]:
-            cmds.addAttr(control, longName="FK_IK_Switch", proxy=self.spine_switch)  # type:ignore
+        """for control in [control.transform for control in spline_controls.controls]:
+            cmds.addAttr(control, longName="FK_IK_Switch", proxy=self.spine_switch)
         for control in [control.transform for control in self.controls]:
-            cmds.addAttr(control, longName="FK_IK_Switch", proxy=self.spine_switch)  # type:ignore
+            cmds.addAttr(control, longName="FK_IK_Switch", proxy=self.spine_switch)"""
 
         cmds.delete(self.curve.group)
 
