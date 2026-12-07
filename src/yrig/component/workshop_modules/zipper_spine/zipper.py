@@ -189,8 +189,6 @@ def build_zipper_sub_controls(
                     control=ctrl,
                     color=color,
                 )
-                if side == "R":
-                    cmds.setAttr(f"{ctrl.offset}.scaleX", -1)  # type:ignore
 
                 sub_controls.append(ctrl)
                 control_index += 1
@@ -213,9 +211,6 @@ def build_zipper_sub_controls(
             control=ctrl,
             color=color,
         )
-
-        if side == "R":
-            cmds.setAttr(f"{ctrl.offset}.scaleX", -1)  # type:ignore
 
         sub_controls.append(ctrl)
         mapping.append((ctrl, spine_ctrl))
@@ -366,8 +361,8 @@ def build_zipper(
                 size=size,
                 control_shape="sphere",
             )
-            if side == "R":
-                cmds.setAttr(f"{ctrl.offset}.scaleX", -1)  # type:ignore
+            """if side == "R":
+                cmds.setAttr(f"{ctrl.offset}.scaleX", -1)  # type:ignore"""
             set_override_color(
                 control=ctrl,
                 color=color_main,
@@ -396,8 +391,8 @@ def build_zipper(
             size=size,
             control_shape="sphere",
         )
-        if side == "R":
-            cmds.setAttr(f"{ctrl.offset}.scaleX", -1)  # type:ignore
+        """if side == "R":
+            cmds.setAttr(f"{ctrl.offset}.scaleX", -1)  # type:ignore"""
         set_override_color(
             control=ctrl,
             color=color_main,

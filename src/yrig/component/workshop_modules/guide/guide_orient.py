@@ -281,7 +281,7 @@ def auto_convert_joint_chain_axes(
     joints: list[str],
     target_axes: str | tuple[str, str, str] = "xyz",
     up_axis: tuple[float, float, float] = (0.0, 1.0, 0.0),
-    min_confidence: float = 0.8,
+    min_confidence: float = 0.6,
     preserve_children: bool = True,
 ) -> JointChainOrientation:
     """

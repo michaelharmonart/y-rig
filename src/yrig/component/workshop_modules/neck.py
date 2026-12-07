@@ -204,12 +204,21 @@ class Neck:
             size=self.rig_size * self.roll_control_size_scale,
             control_shape=self.roll_control_shape,
         )
+
+        sdk = create_transform(
+            name=f"{self.roll_ctrl.name}_sdk",
+            transform=self.roll_ctrl.offset,
+            parent=self.roll_ctrl.offset,
+        )
+        cmds.parent(self.roll_ctrl.transform, sdk)
+
         set_override_color(control=self.roll_ctrl, color=(0.957, 0.725, 0.259))
 
         mult = (self.divisions / 2) / self.follow_divisor
 
-        for attrs in ["X", "Y", "Z"]:
-            cmds.setAttr(f"{self.roll_ctrl.offset}.rotate{attrs}", 0)  # type:ignore
+        """for attrs in ["X", "Y", "Z"]:
+            cmds.setAttr(f"{self.roll_ctrl.offset}.rotate{attrs}", 0)  # type:ignore"""
+
         module_space(control=self.roll_ctrl, space_list=self.control_space)
         self.rot_mult = MultiplyDivideNode.create(name="neck_rot_mult")
         self.trans_mult = MultiplyDivideNode.create(name="neck_trans_mult")
