@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from maya import cmds
 
+from yrig.control import set_override_color
 from yrig.control.core import Control, create_control
 from yrig.transform.utils import (
     convert_to_matrix,
@@ -171,7 +172,7 @@ def create_IK_spline(  # noqa: N802
     num_spans: int = 1,
     simplify_curve: bool = False,
     root_on_curve: bool = True,
-    curve_parent: str | None = None,
+    curve_parent: str | None = "logic",
     cv_count: int | None = None,
 ) -> IKData:
 
@@ -287,6 +288,7 @@ def build_spline_controls(
     control_space: list,
     control_size: float = 1.0,
     control_shape: str = "sphere",
+    color: tuple = (0.957, 0.725, 0.259),
 ) -> SplineControlData:
 
     curve = ik.spline_curve
@@ -362,6 +364,7 @@ def build_spline_controls(
             size=control_size,
             control_shape=control_shape,
         )
+        set_override_color(control=control, color=color)
 
         cmds.delete(temp)
 

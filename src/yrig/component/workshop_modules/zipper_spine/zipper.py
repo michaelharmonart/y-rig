@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from itertools import pairwise
+from math import ceil
 
 import maya.api.OpenMaya as om
 from maya import cmds
@@ -47,24 +48,6 @@ def build_zipper_spline(
         return []
 
     # -----------------------------------
-    # Zipper joints
-    # -----------------------------------
-
-    joints: list[str] = []
-    jnt_par = joint_par
-
-    for i, ctrl in enumerate(sub_controls):
-        jnt = create_joint(
-            name=f"zipper_{i + 1:02d}_{side}",
-            transform=ctrl.transform,
-            parent=jnt_par,
-            connect=False,
-        )
-
-        joints.append(jnt)
-        jnt_par = jnt
-
-    # -----------------------------------
     # Matrix spline
     # -----------------------------------
 
@@ -89,6 +72,20 @@ def build_zipper_spline(
     # -----------------------------------
     # Skin weight splitting
     # -----------------------------------
+
+    joints: list[str] = []
+    jnt_par = joint_par
+
+    for i, ctrl in enumerate(sub_controls):
+        jnt = create_joint(
+            name=f"zipper_{i + 1:02d}_{side}",
+            transform=ctrl.transform,
+            parent=jnt_par,
+            connect=False,
+        )
+
+        joints.append(jnt)
+        jnt_par = jnt
 
     if len(joints) >= 2:
         tag_for_weight_split(
@@ -118,7 +115,8 @@ def build_zipper_sub_controls(
     if spacing_multiplier <= 0.0:
         raise ValueError("spacing_multiplier must be greater than zero")
 
-    spacing = get_average_control_distance(sub_spine) * spacing_multiplier
+    # spacing = get_average_control_distance(sub_spine) * spacing_multiplier
+    spacing = get_average_curve_spacing(curve, sub_spine) * spacing_multiplier
 
     selection = MSelectionList()
     selection.add(curve)
@@ -156,7 +154,7 @@ def build_zipper_sub_controls(
             lower_control_count = (
                 lower_count_override
                 if lower_count_override is not None
-                else max(1, round(available_length / spacing))
+                else max(1, ceil(available_length / spacing))
             )
 
             if lower_control_count < 0:
@@ -164,7 +162,7 @@ def build_zipper_sub_controls(
 
             length_step = (end_length - start_length) / max(1, lower_control_count)
 
-            length_step = (end_length - start_length) / lower_control_count
+            # length_step = (end_length - start_length) / lower_control_count
 
             for i in range(lower_control_count):
                 length = start_length + length_step * i
@@ -275,6 +273,44 @@ def get_closest_curve_percent(
     return (parameter - min_param) / (max_param - min_param)
 
 
+def get_average_curve_spacing(
+    curve: str,
+    controls: list[Control],
+) -> float:
+    if len(controls) < 2:
+        return 0.0
+
+    selection = MSelectionList()
+    selection.add(curve)
+    dag_path = selection.getDagPath(0)
+
+    if dag_path.node().hasFn(MFn.kTransform):
+        dag_path.extendToShape()
+
+    curve_fn = MFnNurbsCurve(dag_path)
+
+    lengths = []
+
+    for ctrl in controls:
+        position = cmds.xform(
+            ctrl.transform,
+            query=True,
+            worldSpace=True,
+            translation=True,
+        )
+
+        _, parameter = curve_fn.closestPoint(
+            MPoint(*position),  # type:ignore
+            space=MSpace.kWorld,
+        )
+
+        lengths.append(curve_fn.findLengthFromParam(parameter))
+
+    distances = [abs(b - a) for a, b in pairwise(lengths)]
+
+    return sum(distances) / len(distances)
+
+
 def build_zipper(
     guide_curve: GuideInfo,
     color_main: tuple,
@@ -284,7 +320,7 @@ def build_zipper(
     spine_sub: list[Control],
     parent: str,
     size: float = 6.0,
-    lower_control_count: int = 3,
+    lower_control_count: int = 2,
     start_percent: float = 1.0,
     side: str = "M",
     sub_control_size: float = 2.0,
@@ -325,6 +361,8 @@ def build_zipper(
                 size=size,
                 control_shape="sphere",
             )
+            """if side == "R":
+                cmds.setAttr(f"{ctrl.offset}.scaleX", -1)  # type:ignore"""
             set_override_color(
                 control=ctrl,
                 color=color_main,
@@ -353,6 +391,8 @@ def build_zipper(
             size=size,
             control_shape="sphere",
         )
+        """if side == "R":
+            cmds.setAttr(f"{ctrl.offset}.scaleX", -1)  # type:ignore"""
         set_override_color(
             control=ctrl,
             color=color_main,

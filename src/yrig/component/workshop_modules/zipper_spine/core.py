@@ -394,11 +394,11 @@ class Spine:
 
                     zipper_info = build_zipper(
                         guide_curve=zipper,
-                        spine_drivers=hybrid.drivers,
+                        spine_drivers=hybrid.drivers[1:-1],
                         parent=zipper_grp,
                         spine_sub=hybrid.sub,
                         side=side,
-                        jnt_parent=self.joint_parent,
+                        jnt_parent=self.cog_joint,
                         guts=self.guts,
                         lower_control_space=[
                             self.cog.transform,

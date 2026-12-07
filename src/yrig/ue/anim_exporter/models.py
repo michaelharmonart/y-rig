@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 
+
 @dataclass
 class FrameRange:
     start: int
@@ -34,6 +35,7 @@ class AnimationSettings:
     custom_name: str = ""
 
     namespace: str = ""
+
 
 @dataclass(frozen=True)
 class PublishContext:
