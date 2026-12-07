@@ -394,7 +394,7 @@ class Spine:
 
                     zipper_info = build_zipper(
                         guide_curve=zipper,
-                        spine_drivers=hybrid.drivers,
+                        spine_drivers=hybrid.drivers[1:-1],
                         parent=zipper_grp,
                         spine_sub=hybrid.sub,
                         side=side,
