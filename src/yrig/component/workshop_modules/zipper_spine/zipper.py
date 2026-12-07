@@ -34,39 +34,6 @@ class ZipperInfo:
     arc_length: float
 
 
-def debug_zipper_spacing(
-    nodes: list[str],
-    label: str = "",
-) -> None:
-    print(f"\n--- {label} ---")
-
-    positions = [
-        MPoint(
-            *cmds.xform(
-                node,
-                query=True,
-                worldSpace=True,
-                translation=True,
-            )
-        )
-        for node in nodes
-    ]
-
-    distances = [a.distanceTo(b) for a, b in pairwise(positions)]
-
-    if not distances:
-        return
-
-    average = sum(distances) / len(distances)
-
-    for i, distance in enumerate(distances):
-        ratio = distance / average if average else 0.0
-
-        warning = " <-- LARGE GAP" if ratio > 1.5 else ""
-
-        print(f"{nodes[i]} -> {nodes[i + 1]}: {distance:.3f} | {ratio:.2f}x average{warning}")
-
-
 def build_zipper_spline(
     side: str,
     main_controls: list[Control],
