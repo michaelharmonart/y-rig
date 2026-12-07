@@ -1,8 +1,8 @@
-from yrig.control import set_override_color
 from dataclasses import dataclass
 
 from maya import cmds
 
+from yrig.control import set_override_color
 from yrig.control.core import Control, create_control
 from yrig.transform.utils import (
     convert_to_matrix,
