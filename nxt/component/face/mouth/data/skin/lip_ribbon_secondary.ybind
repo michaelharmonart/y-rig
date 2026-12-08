@@ -1,0 +1,19 @@
+{
+  "name": "lip_ribbon_secondary_SC",
+  "influences": [
+    "up_lip_L_jnt",
+    "up_lip_R_jnt",
+    "lo_lip_L_jnt",
+    "lo_lip_R_jnt",
+    "static_jnt"
+  ],
+  "skinning_method": 0,
+  "relative_space_mode": 0,
+  "support_non_rigid": false,
+  "normalize_weights": 1,
+  "weight_distribution": 0,
+  "max_influences": 5,
+  "maintain_max_influences": true,
+  "input_geometry": "lip_ribbon_secondaryShapeOrig",
+  "topology_hash": "70b97a3cb25fbc951dfcf759efd6c10b5f09c536772a2edb531672416b973883"
+}

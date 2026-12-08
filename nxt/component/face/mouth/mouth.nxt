@@ -1,0 +1,134 @@
+{
+    "version": "1.17",
+    "alias": "mouth",
+    "color": "#1857cc",
+    "mute": false,
+    "solo": false,
+    "meta_data": {
+        "positions": {
+            "/mouth_component": [
+                -565.7497466048534,
+                -909.5755594586318
+            ]
+        }
+    },
+    "nodes": {
+        "/mouth_component": {
+            "instance": "/component",
+            "child_order": [
+                "import_guides",
+                "build",
+                "cleanup"
+            ],
+            "attrs": {
+                "blendshape_path": {
+                    "type": "raw",
+                    "value": "${file::${component_data}/lip_ribbon_primary.yshape}"
+                },
+                "body_skin": {
+                    "type": "raw",
+                    "value": "${file::${rig_path}/data/skin/lip_ribbon_body_skin.yskin}"
+                },
+                "component_data": {
+                    "type": "raw",
+                    "value": "component/face/mouth/data"
+                },
+                "control_parent": {
+                    "value": "face_lower_M_ctl"
+                },
+                "face_mid": {
+                    "type": "raw",
+                    "value": "face_mid_M_driven"
+                },
+                "jaw_transform": {
+                    "type": "raw",
+                    "value": "jaw_M_ctl"
+                },
+                "joint_parent": {
+                    "value": "face_lower_M_jnt"
+                },
+                "mouth_slide_skin": {
+                    "type": "raw",
+                    "value": "${file::${rig_path}/data/skin/lip_ribbon_mouth_slide.yskin}"
+                },
+                "name": {
+                    "value": "mouth"
+                },
+                "parent": {
+                    "value": "face_grp"
+                },
+                "primary_skin": {
+                    "type": "raw",
+                    "value": "${file::${component_data}/skin/lip_ribbon_primary.yskin}"
+                },
+                "secondary_skin": {
+                    "type": "raw",
+                    "value": "${file::${component_data}/skin/lip_ribbon_secondary.yskin}"
+                },
+                "skin_set": {
+                    "type": "raw",
+                    "value": "${/setup/root/deformation/main/skin.skin_set}"
+                },
+                "tertiary_skin": {
+                    "type": "raw",
+                    "value": "${file::${component_data}/skin/lip_ribbon_tertiary.yskin}"
+                }
+            }
+        },
+        "/mouth_component/build": {
+            "code": [
+                "guides = yrig.component.mouth.MouthGuides()",
+                "yrig.component.mouth.Mouth(",
+                "    guides=guides,",
+                "    parent=\"${component_group}\",",
+                "    control_parent=\"${control_parent}\",",
+                "    joint_parent=\"${joint_parent}\",",
+                "    face_mid=\"${face_mid}\",",
+                "    jaw=\"${jaw_transform}\",",
+                "    control_size=${control_size},",
+                "    primary_skin=Path(\"${primary_skin}\"),",
+                "    secondary_skin=Path(\"${secondary_skin}\"),",
+                "    tertiary_skin=Path(\"${tertiary_skin}\"),",
+                "    mouth_slide_skin=Path(\"${mouth_slide_skin}\"),",
+                "    body_skin=Path(\"${body_skin}\"),",
+                "    blendshape_path=Path(\"${blendshape_path}\"),",
+                "    skin_set=\"${skin_set}\",",
+                ")"
+            ]
+        },
+        "/mouth_component/cleanup": {
+            "attrs": {
+                "cleanup_objects": {
+                    "type": "raw",
+                    "value": "${../import_guides.imported_objects}"
+                }
+            },
+            "code": [
+                "cmds.delete(${cleanup_objects})"
+            ]
+        },
+        "/mouth_component/import_guides": {
+            "attrs": {
+                "imported_objects": {
+                    "type": "list",
+                    "value": "[]"
+                },
+                "lip_ribbon_filepath": {
+                    "type": "raw",
+                    "value": "${file::${component_data}/lip_ribbon.usd}"
+                }
+            },
+            "code": [
+                "ribbon_path = Path(\"${lip_ribbon_filepath}\")",
+                "self.imported_objects = yrig.io.usd.import_rig_data_usd(ribbon_path, parent=\"${component_group}\")"
+            ]
+        },
+        "/mouth_legacy_component/skin_surface": {
+            "attrs": {
+                "mouth_surface_skin_filepath": {
+                    "value": "${file::${rig_path}/data/face/mouth_surface.yskin}"
+                }
+            }
+        }
+    }
+}
