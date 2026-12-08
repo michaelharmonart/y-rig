@@ -175,7 +175,7 @@
             "instance": "/look_component"
         },
         "/build/middle/face/mouth": {
-            "instance": "/mouth_component",
+            "instance": "/mouth_legacy_component",
             "attrs": {
                 "component_data": {
                     "type": "raw",

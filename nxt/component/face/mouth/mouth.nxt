@@ -122,6 +122,13 @@
                 "ribbon_path = Path(\"${lip_ribbon_filepath}\")",
                 "self.imported_objects = yrig.io.usd.import_rig_data_usd(ribbon_path, parent=\"${component_group}\")"
             ]
+        },
+        "/mouth_legacy_component/skin_surface": {
+            "attrs": {
+                "mouth_surface_skin_filepath": {
+                    "value": "${file::${rig_path}/data/face/mouth_surface.yskin}"
+                }
+            }
         }
     }
 }
