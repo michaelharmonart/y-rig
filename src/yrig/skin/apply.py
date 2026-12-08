@@ -74,7 +74,11 @@ def bind_from_ng_data(
 
     if skin_bind_data is not None:
         skin_cluster = skin_geometry_from_bind_data(
-            mesh, skin_bind_data, name=name, influence_map=influence_map
+            mesh,
+            skin_bind_data,
+            name=name,
+            influence_map=influence_map,
+            relative_space_mode=relative_space_mode,
         )
     else:
         influence_paths = get_influences_from_ng_skin_weights(filepath)
