@@ -302,7 +302,7 @@ class Mouth:
         _build_layer(self.lip_ribbon_primary_only, skin=primary_skin, blendshape=blendshape_path)
 
         _build_layer(self.lip_ribbon_primary_attach, skin=primary_skin, blendshape=blendshape_path)
-        # skin_and_apply_weights(mouth_slide_skin, self.lip_ribbon_primary_attach)
+        skin_and_apply_weights(mouth_slide_skin, self.lip_ribbon_primary_attach)
         skin_and_apply_weights(body_skin, self.lip_ribbon_primary_attach)
 
         _build_layer(
