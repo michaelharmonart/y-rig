@@ -324,6 +324,8 @@ def bind_skin_from_directories(
                             bindings.append(binding)
                             skinned = True
                             break
+                    if skinned:
+                        break
                 if not skinned:
                     if fallback_skinning is not None:
                         skin_cluster = SkinClusterNode.from_existing(fallback_skinning(geo))
