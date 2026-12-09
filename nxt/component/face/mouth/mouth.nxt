@@ -18,6 +18,7 @@
             "child_order": [
                 "import_guides",
                 "build",
+                "skin_surface",
                 "cleanup"
             ],
             "attrs": {
@@ -123,12 +124,33 @@
                 "self.imported_objects = yrig.io.usd.import_rig_data_usd(ribbon_path, parent=\"${component_group}\")"
             ]
         },
+        "/mouth_component/skin_surface": {
+            "attrs": {
+                "mouth_surface_skin_filepath": {
+                    "value": "${file::${rig_path}/data/face/mouth_surface.yskin}"
+                }
+            },
+            "code": [
+                "if not \"${mouth_surface_skin_filepath}\":",
+                "    raise RuntimeError(\"Couldn't find a yskin file for the mouth surface.\")",
+                "mouth_surface_skin_filepath = Path(\"${mouth_surface_skin_filepath}\")",
+                "yrig.skin.skin_and_apply_weights(filepath=mouth_surface_skin_filepath, geometry=\"mouth_surface\")",
+                ""
+            ]
+        },
         "/mouth_legacy_component/skin_surface": {
             "attrs": {
                 "mouth_surface_skin_filepath": {
                     "value": "${file::${rig_path}/data/face/mouth_surface.yskin}"
                 }
-            }
+            },
+            "code": [
+                "if not \"${mouth_surface_skin_filepath}\":",
+                "    raise RuntimeError(\"Couldn't find a yskin file for the mouth surface.\")",
+                "mouth_surface_skin_filepath = Path(\"${mouth_surface_skin_filepath}\")",
+                "yrig.skin.skin_and_apply_weights(filepath=mouth_surface_skin_filepath, geometry=\"mouth_surface\")",
+                ""
+            ]
         }
     }
 }
