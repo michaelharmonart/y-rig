@@ -6,7 +6,7 @@
     "solo": false,
     "references": [
         "util/mgear.nxt",
-        "archetype/anim_rig.nxt"
+        "archetype/prop/prop.nxt"
     ],
     "meta_data": {
         "positions": {

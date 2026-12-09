@@ -1,0 +1,10 @@
+{
+    "version": "1.17",
+    "alias": "prop",
+    "color": "#4a33c9",
+    "mute": false,
+    "solo": false,
+    "references": [
+        "archetype/anim_rig.nxt"
+    ]
+}
