@@ -146,6 +146,10 @@
                 120.0,
                 -180.0
             ],
+            "/split_mgear_constraints": [
+                -840.0,
+                -180.0
+            ],
             "/teeth_component": [
                 -360.0,
                 -720.0

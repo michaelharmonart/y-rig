@@ -13,6 +13,10 @@
             "/shifter_build": [
                 -840.0,
                 -120.0
+            ],
+            "/split_mgear_constraints": [
+                -840.0,
+                -180.0
             ]
         },
         "collapse": {
