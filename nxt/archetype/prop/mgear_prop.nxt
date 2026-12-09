@@ -67,7 +67,7 @@
             "attrs": {
                 "color": {
                     "type": "raw",
-                    "value": "${_nxtcolor}"
+                    "value": "${/.layer_color}"
                 },
                 "world_control": {
                     "type": "raw",

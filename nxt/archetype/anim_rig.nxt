@@ -212,6 +212,10 @@
                     "type": "bool",
                     "value": "False"
                 },
+                "layer_color": {
+                    "type": "raw",
+                    "value": "${_nxtcolor}"
+                },
                 "rig_path": {
                     "comment": "The relative path to the main directory for this rig's build files"
                 }
@@ -389,7 +393,7 @@
                 },
                 "control_color": {
                     "type": "raw",
-                    "value": "#34a1eb"
+                    "value": "${/.layer_color}"
                 },
                 "control_name": {
                     "type": "raw",
