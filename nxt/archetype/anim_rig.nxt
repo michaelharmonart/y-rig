@@ -48,10 +48,6 @@
                 120.0,
                 -540.0
             ],
-            "/delta_mush": [
-                260.6551085416038,
-                -458.2829572309345
-            ],
             "/finalize": [
                 600.0,
                 0.0
@@ -546,31 +542,6 @@
                 "        parent=\"${def_layer_group_parent}\",",
                 "    )",
                 "    cmds.hide(self.def_layer_group)"
-                ]
-        },
-        "/delta_mush": {
-            "attrs": {
-                "geometry": {
-                    "type": "list",
-                    "value": "[]"
-                },
-                "smoothing_iterations": {
-                    "type": "int",
-                    "value": "10"
-                },
-                "smoothing_step": {
-                    "type": "float",
-                    "value": "0.5"
-                }
-            },
-            "code": [
-                "geometry_list = ${geometry}",
-                "for geometry in geometry_list:",
-                "    yrig.deformer.delta_mush.create_delta_mush(",
-                "        geometry, ",
-                "        smoothing_iterations=${smoothing_iterations}, ",
-                "        smoothing_step=${smoothing_step},",
-                "    )"
             ]
         },
         "/delta_mush": {
@@ -1032,10 +1003,6 @@
                 "psd_path": {
                     "type": "raw",
                     "value": "${rig_path}/data/psd"
-                },
-                "true_front": {
-                    "type": "bool",
-                    "value": "False"
                 }
             },
             "code": [
@@ -1046,7 +1013,6 @@
                 "        geometry=geo, ",
                 "        name=f\"{geo}_{psd_layer}\", ",
                 "        parent_directory=\"${blendshape_directory}\",",
-                "        true_front=${true_front},",
                 "    )"
             ]
         },
