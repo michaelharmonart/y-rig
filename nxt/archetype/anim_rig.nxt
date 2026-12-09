@@ -1237,7 +1237,8 @@
         },
         "/setup/root/model": {
             "child_order": [
-                "smooth_preview"
+                "smooth_preview",
+                "connect_display_colors"
             ],
             "enabled": true,
             "attrs": {
@@ -1289,6 +1290,36 @@
                 "    if not cmds.about(batch=True):",
                 "        cmds.viewFit()",
                 "    "
+            ]
+        },
+        "/setup/root/model/connect_display_colors": {
+            "attrs": {
+                "control_host": {
+                    "type": "raw",
+                    "value": "${rig_root}"
+                },
+                "display_textures_attr": {
+                    "type": "raw",
+                    "value": "displayTextures"
+                }
+            },
+            "code": [
+                "control_host = \"${control_host}\"",
+                "attr_name = \"${display_textures_attr}\"",
+                "",
+                "cmds.addAttr(control_host, longName=attr_name, keyable=False, attributeType=\"bool\")",
+                "control_attr = f\"{control_host}.{attr_name}\"",
+                "cmds.setAttr(control_attr, channelBox=True)",
+                "",
+                "invert_node = yrig.maya_api.node.SubtractNode.create(\"display_textures_invert\")",
+                "invert_node.input1.set(1)",
+                "invert_node.input2.connect_from(control_attr)",
+                "",
+                "meshes = cmds.listRelatives(\"${model_group}\", allDescendents=True, type=\"mesh\")",
+                "for mesh in meshes:",
+                "    display_colors_attr = f\"{mesh}.displayColors\"",
+                "    if cmds.getAttr(display_colors_attr) == 1:",
+                "        invert_node.output.connect_to(display_colors_attr)"
             ]
         },
         "/setup/root/model/smooth_preview": {
