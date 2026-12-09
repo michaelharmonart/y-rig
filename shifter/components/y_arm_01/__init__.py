@@ -67,6 +67,11 @@ class Component(LimbComponent):
         """standard connection definition for the component"""
         super().connect_standard()
 
+    def _get_swing_reference(self):
+        if self.settings["connector"] == "shoulder_01":
+            return self.parent_comp.ctl
+        return super()._get_swing_reference()
+
     def connect_shoulder_01(self) -> None:
         """Custom connection to be use with shoulder 01 component"""
         self.connect_standard()

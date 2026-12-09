@@ -1284,9 +1284,17 @@ class Component(component.Main):
     def addConnection(self) -> None:
         """Add more connection definition to the set"""
 
+    def _get_swing_reference(self):
+        return self.root
+
     def connect_standard(self) -> None:
         """standard connection definition for the component"""
         self.parent.addChild(self.root)
+        matrix_constraint(
+            source_transform=str(self._get_swing_reference()),
+            constrain_transform=str(self.upper_swing.getParent()),
+            keep_offset=True,
+        )
         self._connect_reference_array()
 
     def _connect_reference_array(self) -> None:

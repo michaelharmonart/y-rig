@@ -63,7 +63,7 @@ class Guide(guide.ComponentGuide):
     email = EMAIL
     version = VERSION
 
-    connectors = "shoulder_01"
+    connectors = ["shoulder_01"]  # noqa
     joint_names_description = (
         "upper",
         "lower",
