@@ -1301,13 +1301,17 @@
                 "display_textures_attr": {
                     "type": "raw",
                     "value": "displayTextures"
+                },
+                "display_textures_default": {
+                    "type": "bool",
+                    "value": "False"
                 }
             },
             "code": [
                 "control_host = \"${control_host}\"",
                 "attr_name = \"${display_textures_attr}\"",
                 "",
-                "cmds.addAttr(control_host, longName=attr_name, keyable=False, attributeType=\"bool\")",
+                "cmds.addAttr(control_host, longName=attr_name, keyable=False, attributeType=\"bool\", defaultValue=${display_textures_default})",
                 "control_attr = f\"{control_host}.{attr_name}\"",
                 "cmds.setAttr(control_attr, channelBox=True)",
                 "",
