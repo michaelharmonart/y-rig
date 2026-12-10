@@ -578,13 +578,16 @@
             "child_order": [
                 "delete_guides",
                 "hide_joints",
-                "model_override",
                 "hide_history",
                 "prune",
+                "convert",
                 "metadata",
                 "lock_attrs",
                 "reset_viewport"
             ]
+        },
+        "/finalize/convert": {
+            "comment": "This step is for converting things into a format for delivery rather than what is most convenient to author."
         },
         "/finalize/delete_guides": {
             "attrs": {
@@ -600,6 +603,7 @@
             ]
         },
         "/finalize/hide_history": {
+            "comment": "Hide the history of everything in the scene from the animators.",
             "code": [
                 "if not ${dev_build}:",
                 "    default_nodes = getattr(STAGE, \"default_nodes\", {})",
@@ -754,49 +758,13 @@
                 "yrig.build.metadata.write_rig_build_metadata(\"${metadata_node}\", build_path)"
             ]
         },
-        "/finalize/model_override": {
-            "attrs": {
-                "geo_group": {
-                    "type": "raw",
-                    "value": "${/setup/root/model.model_group}"
-                },
-                "rig_root": {
-                    "type": "raw",
-                    "value": "${/setup/root.rig_root}"
-                }
-            },
-            "code": [
-                "",
-                "rig_root = \"${rig_root}\"",
-                "geo_group = \"${geo_group}\"",
-                "",
-                "# Create display enum",
-                "cmds.addAttr(",
-                "    rig_root,",
-                "    longName=\"Model_Display\",",
-                "    attributeType=\"enum\",",
-                "    enumName=\"Normal:Template:Reference\",",
-                "    defaultValue=0 if ${dev_build} else 2,",
-                "    keyable=True,",
-                ")",
-                "",
-                "# Enable display overrides",
-                "cmds.setAttr(f\"{geo_group}.overrideEnabled\", True)",
-                "",
-                "# Connect enum directly to display type",
-                "cmds.connectAttr(",
-                "    f\"{rig_root}.Model_Display\",",
-                "    f\"{geo_group}.overrideDisplayType\",",
-                "    force=True,",
-                ")"
-            ]
-        },
         "/finalize/prune": {
             "child_order": [
                 "skin_tools_data",
                 "blendshapes",
                 "unused_influences"
-            ]
+            ],
+            "comment": "This step is used for using any un-needed data for final rig publish."
         },
         "/finalize/prune/blendshapes": {
             "code": [
@@ -1242,6 +1210,7 @@
         "/setup/root/model": {
             "child_order": [
                 "smooth_preview",
+                "connect_override",
                 "connect_display_colors"
             ],
             "enabled": true,
@@ -1328,6 +1297,33 @@
                 "    display_colors_attr = f\"{mesh}.displayColors\"",
                 "    if cmds.getAttr(display_colors_attr) == 1:",
                 "        invert_node.output.connect_to(display_colors_attr)"
+            ]
+        },
+        "/setup/root/model/connect_override": {
+            "code": [
+                "",
+                "rig_root = \"${rig_root}\"",
+                "geo_group = \"${model_group}\"",
+                "",
+                "# Create display enum",
+                "cmds.addAttr(",
+                "    rig_root,",
+                "    longName=\"Model_Display\",",
+                "    attributeType=\"enum\",",
+                "    enumName=\"Normal:Template:Reference\",",
+                "    defaultValue=0 if ${dev_build} else 2,",
+                "    keyable=True,",
+                ")",
+                "",
+                "# Enable display overrides",
+                "cmds.setAttr(f\"{geo_group}.overrideEnabled\", True)",
+                "",
+                "# Connect enum directly to display type",
+                "cmds.connectAttr(",
+                "    f\"{rig_root}.Model_Display\",",
+                "    f\"{geo_group}.overrideDisplayType\",",
+                "    force=True,",
+                ")"
             ]
         },
         "/setup/root/model/smooth_preview": {

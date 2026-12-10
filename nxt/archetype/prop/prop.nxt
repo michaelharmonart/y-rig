@@ -6,5 +6,12 @@
     "solo": false,
     "references": [
         "archetype/anim_rig.nxt"
-    ]
+    ],
+    "nodes": {
+        "/finalize/convert/rigid_skin_to_constraint": {
+            "code": [
+                "yrig.skin.convert.convert_scene_rigid_skins()"
+            ]
+        }
+    }
 }

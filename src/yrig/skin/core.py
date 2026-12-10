@@ -183,6 +183,10 @@ def skin_geometry(
     return skin_cluster_node
 
 
+def unbind_skin_cluster(skin_cluster: str) -> None:
+    cmds.skinCluster(skin_cluster, edit=True, unbind=True)
+
+
 def remove_unused_influences(object: str) -> list[str]:
     """
     Removes unused joints from a skinCluster and returns the removed influences.
@@ -265,6 +269,13 @@ def get_weights_of_influence(skin_cluster: str, influence: str) -> dict[int, flo
         index_weights[index] = weight
 
     return index_weights
+
+
+def influence_to_index(skin_cluster: str, influence: str) -> int:
+    skin_cluster_mob = get_depend_node(skin_cluster)
+    mfn_skin_cluster: MFnSkinCluster = MFnSkinCluster(skin_cluster_mob)
+    influence_dag_path = get_dag_path(influence)
+    return mfn_skin_cluster.indexForInfluenceObject(influence_dag_path)
 
 
 def get_influence_index_to_name_map(skin_cluster: str) -> dict[int, str]:

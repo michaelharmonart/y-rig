@@ -6,7 +6,7 @@ weights across joints using spline-based falloff, ngSkinTools2 integration,
 and debug visualization of per-vertex influences.
 """
 
-from . import apply, core, export, ng, serialize, split, visualize
+from . import apply, convert, core, export, ng, serialize, split, visualize
 from .apply import (
     apply_ng_weights,
     apply_weights,
@@ -30,6 +30,7 @@ __all__ = [
     "apply_weights_file",
     "batch_export_skin_data",
     "bind_skin_from_directories",
+    "convert",
     "core",
     "export",
     "export_skin_data",
