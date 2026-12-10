@@ -327,6 +327,13 @@ def drive_transform_with_matrix(
         decompose_matrix.output_translate.x.connect_to(f"{transform}.translateX")
         decompose_matrix.output_translate.y.connect_to(f"{transform}.translateY")
         decompose_matrix.output_translate.z.connect_to(f"{transform}.translateZ")
+        for attr in (
+            "rotatePivot",
+            "rotatePivotTranslate",
+            "scalePivot",
+            "scalePivotTranslate",
+        ):
+            cmds.setAttr(f"{transform}.{attr}", 0, 0, 0, type="double3")  # type: ignore
     if rotate:
         rotate_attr.x.connect_to(f"{transform}.rotateX")
         rotate_attr.y.connect_to(f"{transform}.rotateY")
