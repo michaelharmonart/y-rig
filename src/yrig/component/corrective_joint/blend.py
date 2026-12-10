@@ -25,7 +25,7 @@ class BlendCorrective:
         guide: str,
         driver: str,
         joint_parent: str,
-        parent: str = "rig",
+        parent: str = "world_ctl",
         deform_parent: str | None = None,
         part: str = "corrective",
         side: str = "M",
