@@ -113,18 +113,22 @@ class PoseInterpolatorPose "PoseInterpolatorPose" (
     inherits = </Typed>
 )
 {
-    uniform int2[] controllerItemIndices (
+    uniform int2[] controllerIndices (
         doc = """**Optional property**. 
         Each pair contains the Maya logical indices
         (poseControllerData index, poseControllerDataItem index).
         Entries must be unique and correspond elementwise to
         controllerItemNames, controllerItemTypes, and controllerItemValues."""
     )
-    uniform token[] controllerItemTypes (
+    uniform double[] controllerNames (
+        doc = """**Optional property**. 
+        Flat array of all controllers names, corresponding to the indices in controllerItemIndices."""
+    )
+    uniform token[] controllerTypes (
         allowedTokens = ["bool", "char", "short", "int", "int64", "float", "double"]
         doc = "**Optional property**. Maya type for each controller value in controllerItemValues."
     )
-    uniform double[] controllerItemValues (
+    uniform double[] controllerValues (
         doc = """**Optional property**. 
         Flat array of all controllers values, corresponding to the indices in controllerItemIndices."""
     )

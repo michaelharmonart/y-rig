@@ -1,7 +1,9 @@
+import logging
 from collections.abc import Iterable
 
 from pxr import Gf, Sdf, Tf, Vt
 
+from yrig.maya_api.enum import PoseInterpolatorPoseControllerDataItemType
 from yrig.maya_api.node import PoseInterpolatorManagerNode, PoseInterpolatorNode
 from yrig.rbf.pose_interpolator.core import resolve_pose_interpolator_node
 from yrig.rbf.pose_interpolator.serialize.directory import (
@@ -18,6 +20,8 @@ from .data import (
     PoseInterpolatorPoseControllerData,
     PoseInterpolatorPoseData,
 )
+
+log = logging.getLogger(__name__)
 
 
 def _str_or_none(value: object | None) -> str | None:
@@ -233,12 +237,10 @@ def define_prim_from_pose_interpolator(
         pose_interpolator_prim, "allowNegativeWeights", Sdf.ValueTypeNames.Bool
     )
     negative_weights_attr.default = pose_interpolator.allow_negative_weights.get()
-
     enable_rotation_attr = define_attr(
         pose_interpolator_prim, "enableRotation", Sdf.ValueTypeNames.Bool
     )
     enable_rotation_attr.default = pose_interpolator.enable_rotation.get()
-
     enable_translation_attr = define_attr(
         pose_interpolator_prim, "enableTranslation", Sdf.ValueTypeNames.Bool
     )
@@ -248,12 +250,10 @@ def define_prim_from_pose_interpolator(
         pose_interpolator_prim, "interpolation", Sdf.ValueTypeNames.Token
     )
     interpolation_attr.default = pose_interpolator.interpolation.get().usd_token
-
     output_smoothing_attr = define_attr(
         pose_interpolator_prim, "outputSmoothing", Sdf.ValueTypeNames.Float
     )
     output_smoothing_attr.default = pose_interpolator.output_smoothing.get()
-
     regularization_attr = define_attr(
         pose_interpolator_prim, "regularization", Sdf.ValueTypeNames.Double
     )
@@ -262,6 +262,8 @@ def define_prim_from_pose_interpolator(
     drivers = []
     driver_euler_twists = []
     driver_twist_axes = []
+    controller_indices = []
+    controllers = []
     for driver_index in pose_interpolator.driver.get_indices():
         driver_attr = pose_interpolator.driver[driver_index]
         driver_matrix_input = driver_attr.driver_matrix.get_input()
@@ -271,18 +273,37 @@ def define_prim_from_pose_interpolator(
         driver_euler_twists.append(driver_attr.driver_euler_twist.get())
         driver_twist_axes.append(driver_attr.driver_twist_axis.get().usd_token)
 
+        for controller_index in driver_attr.driver_controller.get_indices():
+            controller_attr = driver_attr.driver_controller[controller_index]
+            controller_input = controller_attr.get_input()
+            if controller_input is None:
+                log.warning(
+                    f"The controller attribute {controller_attr} had no input and is being skipped. "
+                    "This may result in incorrect poseInterpolator data!"
+                )
+                continue
+            controller_indices.append((driver_index, controller_index))
+            controllers.append(str(controller_input))
+
     drivers_attr = define_attr(pose_interpolator_prim, "drivers", Sdf.ValueTypeNames.StringArray)
     drivers_attr.default = drivers
-
     driver_euler_twists_attr = define_attr(
         pose_interpolator_prim, "driverEulerTwists", Sdf.ValueTypeNames.BoolArray
     )
     driver_euler_twists_attr.default = driver_euler_twists
-
     driver_twist_axes_attr = define_attr(
         pose_interpolator_prim, "driverTwistAxes", Sdf.ValueTypeNames.TokenArray
     )
     driver_twist_axes_attr.default = driver_twist_axes
+
+    controller_indices_attr = define_attr(
+        pose_interpolator_prim, "driverControllerIndices", Sdf.ValueTypeNames.Int2Array
+    )
+    controller_indices_attr.default = controller_indices
+    controllers_attr = define_attr(
+        pose_interpolator_prim, "driverControllers", Sdf.ValueTypeNames.StringArray
+    )
+    controllers_attr.default = controllers
 
     pose_names = [pose.pose_name.get() for pose in pose_interpolator.pose]
     normalized_pose_names = [Tf.MakeValidIdentifier(pose_name) for pose_name in pose_names]
@@ -308,13 +329,10 @@ def define_prim_from_pose_interpolator_pose(
 
     is_enabled_attr = define_attr(pose_prim, "isEnabled", Sdf.ValueTypeNames.Bool)
     is_enabled_attr.default = pose_attr.is_enabled.get()
-
     is_independent_attr = define_attr(pose_prim, "isIndependent", Sdf.ValueTypeNames.Bool)
     is_independent_attr.default = pose_attr.is_independent.get()
-
     pose_type_attr = define_attr(pose_prim, "poseType", Sdf.ValueTypeNames.Token)
     pose_type_attr.default = pose_attr.pose_type.get().usd_token
-
     gaussian_falloff_attr = define_attr(pose_prim, "gaussianFalloff", Sdf.ValueTypeNames.Float)
     gaussian_falloff_attr.default = pose_attr.pose_falloff.get()
 
@@ -333,7 +351,6 @@ def define_prim_from_pose_interpolator_pose(
             ]
         )
         pose_rotations_attr.default = pose_rotations
-
     if pose_interpolator.enable_translation.get():
         translation_falloff_attr = define_attr(
             pose_prim, "poseTranslationFalloff", Sdf.ValueTypeNames.Float
@@ -351,5 +368,41 @@ def define_prim_from_pose_interpolator_pose(
             ]
         )
         pose_translations_attr.default = pose_translations
+
+    controller_indices = []
+    controller_names = []
+    controller_types = []
+    controller_values = []
+    for driver_index in pose_attr.pose_controller_data.get_indices():
+        controller_data_attr = pose_attr.pose_controller_data[driver_index]
+        for controller_index in controller_data_attr.pose_controller_data_item.get_indices():
+            controller_item_attr = controller_data_attr.pose_controller_data_item[controller_index]
+            controller_type_enum = controller_item_attr.pose_controller_data_item_type.get()
+            if controller_type_enum in {
+                PoseInterpolatorPoseControllerDataItemType.MOBJECT,
+                PoseInterpolatorPoseControllerDataItemType.STRING,
+            }:
+                raise RuntimeError("String and mObject typed controllers are not supported.")
+            controller_type = controller_type_enum.usd_token
+            controller_value = controller_item_attr.pose_controller_data_item_value.get()
+            controller_indices.append((driver_index, controller_index))
+            controller_names.append(controller_item_attr.pose_controller_data_item_name.get())
+            controller_types.append(controller_type)
+            controller_values.append(float(controller_value))
+
+    controller_indices_attr = define_attr(
+        pose_prim, "controllerIndices", Sdf.ValueTypeNames.Int2Array
+    )
+    controller_indices_attr.default = controller_indices
+    controller_names_attr = define_attr(
+        pose_prim, "controllerNames", Sdf.ValueTypeNames.StringArray
+    )
+    controller_names_attr.default = controller_names
+    controller_types_attr = define_attr(pose_prim, "controllerTypes", Sdf.ValueTypeNames.TokenArray)
+    controller_types_attr.default = controller_types
+    controller_values_attr = define_attr(
+        pose_prim, "controllerValues", Sdf.ValueTypeNames.DoubleArray
+    )
+    controller_values_attr.default = controller_values
 
     return pose_prim

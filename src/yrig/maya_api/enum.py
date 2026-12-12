@@ -205,6 +205,35 @@ class PoseInterpolatorPoseControllerDataItemType(IntEnum):
     STRING = 7
     MOBJECT = 8
 
+    @property
+    def usd_token(self) -> str:
+        match self:
+            case PoseInterpolatorPoseControllerDataItemType.BOOL:
+                return "bool"
+            case PoseInterpolatorPoseControllerDataItemType.CHAR:
+                return "char"
+            case PoseInterpolatorPoseControllerDataItemType.SHORT:
+                return "short"
+            case PoseInterpolatorPoseControllerDataItemType.INT:
+                return "int"
+            case PoseInterpolatorPoseControllerDataItemType.INT64:
+                return "int64"
+            case PoseInterpolatorPoseControllerDataItemType.FLOAT:
+                return "float"
+            case PoseInterpolatorPoseControllerDataItemType.DOUBLE:
+                return "double"
+            case PoseInterpolatorPoseControllerDataItemType.STRING:
+                return "string"
+            case PoseInterpolatorPoseControllerDataItemType.MOBJECT:
+                return "mObject"
+
+    @classmethod
+    def from_usd_token(cls, token: str) -> PoseInterpolatorPoseControllerDataItemType:
+        for member in cls:
+            if member.usd_token == token:
+                return member
+        raise ValueError(f"Unknown poseInterpolator controller data type token: {token!r}")
+
 
 class SkinClusterBindMethod(IntEnum):
     CLOSEST_DISTANCE = 0

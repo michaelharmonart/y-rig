@@ -118,18 +118,23 @@ class PoseInterpolatorPose "PoseInterpolatorPose" (
     }
 )
 {
-    uniform int2[] controllerItemIndices (
+    uniform int2[] controllerIndices (
         customData = {
             string userDocBrief = "**Optional property**."
         }
     )
-    uniform token[] controllerItemTypes (
+    uniform double[] controllerNames (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform token[] controllerTypes (
         allowedTokens = ["bool", "char", "short", "int", "int64", "float", "double"]
         customData = {
             string userDocBrief = "**Optional property**."
         }
     )
-    uniform double[] controllerItemValues (
+    uniform double[] controllerValues (
         customData = {
             string userDocBrief = "**Optional property**."
         }
