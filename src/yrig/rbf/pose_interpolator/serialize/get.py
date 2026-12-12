@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, replace
 
 from pxr import Gf, Sdf, Tf, Vt
 
@@ -10,6 +13,7 @@ from yrig.rbf.pose_interpolator.serialize.directory import (
     get_directory_indices,
     get_pose_interpolator_indices,
 )
+from yrig.transform import get_transform
 from yrig.usd.attribute import define_attr
 
 from .data import (
@@ -189,7 +193,6 @@ def get_pose_interpolator_directory_data(
     Get serialized pose-interpolator directory data.
 
     Args:
-        index: Manager directory index to begin exporting from.
         directories: Directory names to export. Every pose interpolator and
             nested directory below a selected directory is exported.
         pose_interpolators: Pose-interpolator names to export.
@@ -224,6 +227,178 @@ def get_pose_interpolator_directory_data(
         raise RuntimeError(f"Couldn't create pose-interpolator directory data for index {0}")
 
     return directory_data
+
+
+def get_pose_interpolators_layer_data(
+    directories: Iterable[str] | None = None,
+    pose_interpolators: Iterable[str] | None = None,
+) -> Sdf.Layer:
+    layer = Sdf.Layer.CreateAnonymous()
+    root = define_prim_from_pose_interpolator_directory(
+        layer,
+        Sdf.Path("/pose_interpolators"),
+        directories=directories,
+        pose_interpolators=pose_interpolators,
+    )
+    layer.defaultPrim = root.name
+    return layer
+
+
+@dataclass(eq=False)
+class PoseInterpolatorDirectory:
+    name: str
+    children: list[PoseInterpolatorDirectory | PoseInterpolatorNode]
+
+
+def _read_pose_interpolator_directory(
+    manager: PoseInterpolatorManagerNode, index: int = 0
+) -> PoseInterpolatorDirectory:
+    directory = manager.pose_interpolator_directory[index]
+    children: list[PoseInterpolatorDirectory | PoseInterpolatorNode] = []
+    for child_index in directory.child_indices.get():
+        if child_index < 0:
+            children.append(_read_pose_interpolator_directory(manager, -child_index))
+        else:
+            parent = manager.pose_interpolator_parent[child_index]
+            source = parent.get_input()
+            if source is None:
+                raise RuntimeError(f"No pose interpolator connected to {parent}")
+            children.append(resolve_pose_interpolator_node(str(source).split(".", 1)[0]))
+    return PoseInterpolatorDirectory(directory.directory_name.get(), children)
+
+
+def _walk_pose_interpolator_directories(
+    directory: PoseInterpolatorDirectory, path: str = ""
+) -> Iterator[tuple[str, PoseInterpolatorDirectory]]:
+    yield path, directory
+    for child in directory.children:
+        if isinstance(child, PoseInterpolatorDirectory):
+            child_path = f"{path}/{child.name}" if path else child.name
+            yield from _walk_pose_interpolator_directories(child, child_path)
+
+
+def _filter_pose_interpolator_directory(
+    directory: PoseInterpolatorDirectory,
+    selected_directories: set[PoseInterpolatorDirectory],
+    selected_interpolators: set[str],
+) -> PoseInterpolatorDirectory | None:
+    if directory in selected_directories:
+        return directory
+
+    children: list[PoseInterpolatorDirectory | PoseInterpolatorNode] = []
+    for child in directory.children:
+        if isinstance(child, PoseInterpolatorDirectory):
+            branch = _filter_pose_interpolator_directory(
+                child, selected_directories, selected_interpolators
+            )
+            if branch is not None:
+                children.append(branch)
+        elif child.name in selected_interpolators:
+            children.append(child)
+    return replace(directory, children=children) if children else None
+
+
+def collect_pose_interpolator_directory(
+    manager: PoseInterpolatorManagerNode,
+    *,
+    directories: Iterable[str] | None = None,
+    pose_interpolators: Iterable[str] | None = None,
+) -> PoseInterpolatorDirectory:
+    """Collect selected subtrees and their ancestors.
+
+    Directories accept unique names or root-relative paths. Interpolators accept
+    shape or transform names. Omit both filters for everything.
+    """
+    root = _read_pose_interpolator_directory(manager)
+    if directories is None and pose_interpolators is None:
+        return root
+
+    directory_entries = list(_walk_pose_interpolator_directories(root))
+    selected_directories: set[PoseInterpolatorDirectory] = set()
+    for name in directories or ():
+        matches = [
+            directory
+            for path, directory in directory_entries
+            if name.strip("/") in {path, directory.name}
+        ]
+        if not matches:
+            raise ValueError(f"Directory not found: {name!r}")
+        if len(matches) > 1:
+            raise ValueError(f"Ambiguous directory {name!r}; use a root-relative path.")
+        selected_directories.add(matches[0])
+
+    selected_interpolators = {
+        resolve_pose_interpolator_node(name).name for name in pose_interpolators or ()
+    }
+    available_interpolators = {
+        child.name
+        for _, directory in directory_entries
+        for child in directory.children
+        if isinstance(child, PoseInterpolatorNode)
+    }
+    if missing := selected_interpolators - available_interpolators:
+        raise ValueError(f"Interpolators not found in manager: {', '.join(sorted(missing))}")
+
+    filtered = _filter_pose_interpolator_directory(
+        root, selected_directories, selected_interpolators
+    )
+    return filtered if filtered is not None else replace(root, children=[])
+
+
+def _define_pose_interpolator_directory_prim(
+    layer: Sdf.Layer, path: Sdf.Path, name: str
+) -> Sdf.PrimSpec:
+    prim = Sdf.CreatePrimInLayer(layer, path)
+    prim.specifier = Sdf.SpecifierDef
+    prim.typeName = "Scope"
+    if path.name != name:
+        prim.SetInfo("displayName", name)
+    return prim
+
+
+def _define_pose_interpolator_directory_tree(
+    layer: Sdf.Layer, path: Sdf.Path, directory: PoseInterpolatorDirectory
+) -> Sdf.PrimSpec:
+    prim = _define_pose_interpolator_directory_prim(layer, path, directory.name)
+    names = [
+        child.name
+        if isinstance(child, PoseInterpolatorDirectory)
+        else _get_pose_interpolator_export_name(child)
+        for child in directory.children
+    ]
+    prim_names = [Tf.MakeValidIdentifier(name.rsplit("|", 1)[-1]) for name in names]
+    if len(prim_names) != len(set(prim_names)):
+        raise ValueError(f"Children of {path} have conflicting USD prim names.")
+    for name, prim_name, child in zip(names, prim_names, directory.children, strict=True):
+        child_path = path.AppendChild(prim_name)
+        if isinstance(child, PoseInterpolatorDirectory):
+            _define_pose_interpolator_directory_tree(layer, child_path, child)
+        else:
+            child_prim = define_prim_from_pose_interpolator(layer, child_path, child)
+            if prim_name != name:
+                child_prim.SetInfo("displayName", name)
+    return prim
+
+
+def _get_pose_interpolator_export_name(pose_interpolator: PoseInterpolatorNode) -> str:
+    transform = get_transform(pose_interpolator.name)
+    return transform if transform is not None else pose_interpolator.name
+
+
+def define_prim_from_pose_interpolator_directory(
+    layer: Sdf.Layer,
+    path: Sdf.Path | str,
+    *,
+    directories: Iterable[str] | None = None,
+    pose_interpolators: Iterable[str] | None = None,
+) -> Sdf.PrimSpec:
+    """Write all or selected manager contents, retaining ancestor directories."""
+    manager = PoseInterpolatorManagerNode.from_existing("poseInterpolatorManager")
+    directory = collect_pose_interpolator_directory(
+        manager, directories=directories, pose_interpolators=pose_interpolators
+    )
+    path = Sdf.Path(path)
+    return _define_pose_interpolator_directory_tree(layer, path, replace(directory, name=path.name))
 
 
 def define_prim_from_pose_interpolator(
@@ -317,7 +492,7 @@ def define_prim_from_pose_interpolator(
 
 def define_prim_from_pose_interpolator_pose(
     layer: Sdf.Layer,
-    path: Sdf.Path | str,
+    path: Sdf.Path,
     pose_interpolator: PoseInterpolatorNode,
     pose_index: int,
 ) -> Sdf.PrimSpec:
@@ -358,7 +533,7 @@ def define_prim_from_pose_interpolator_pose(
         translation_falloff_attr.default = pose_attr.pose_translation_falloff.get()
 
         pose_translations_attr = define_attr(
-            pose_prim, "poseTranslations", Sdf.ValueTypeNames.QuatdArray
+            pose_prim, "poseTranslations", Sdf.ValueTypeNames.Point3dArray
         )
         pose_translations = Vt.Vec3dArray(
             [

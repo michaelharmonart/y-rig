@@ -4,12 +4,52 @@ from pathlib import Path
 
 from yrig.io import confirm_overwrite
 from yrig.io.json import export_json, load_json
+from yrig.usd import compose_layers
+from yrig.usd.diff import generate_delta_layer
 
 from .apply import apply_pose_interpolator_directory_data
 from .data import PoseInterpolatorFileData
-from .get import get_pose_interpolator_directory_data
+from .get import (
+    get_pose_interpolator_directory_data,
+    get_pose_interpolators_layer_data,
+)
 
 log = logging.getLogger(__name__)
+
+
+def export_pose_layer(
+    filepath: Path,
+    base_layer_paths: Iterable[Path] | None = None,
+    *,
+    directories: Iterable[str] | None = None,
+    pose_interpolators: Iterable[str] | None = None,
+    force: bool = False,
+) -> bool:
+    """Export selected pose-interpolator data to a usd layer.
+
+    Directory selections include all descendants. Interpolator selections accept
+    shape or transform names. Ancestor directories are retained for both.
+    Omit both filters to export everything, or pass empty lists for an empty root.
+    Returns False if overwrite confirmation is declined.
+    """
+
+    pose_interpolators_data = get_pose_interpolators_layer_data(directories, pose_interpolators)
+    to_export = pose_interpolators_data
+    if base_layer_paths is not None:
+        base_stage = compose_layers(base_layer_paths)
+        base_layer = base_stage.Flatten()
+        over_data = generate_delta_layer(base_layer, pose_interpolators_data)
+        to_export = over_data
+    if to_export.empty:
+        log.info(
+            f"No poseInterpolator changes to export. No file written to {filepath}",
+        )
+        return False
+    if not confirm_overwrite(filepath, force):
+        return False
+    to_export.Export(str(filepath), args={"format": "usda"})
+    log.info(f"poseInterpolator data exported to {filepath}")
+    return True
 
 
 def import_pose_file(
