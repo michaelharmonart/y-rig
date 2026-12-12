@@ -89,7 +89,6 @@ class PoseInterpolator "PoseInterpolator" (
         }
     )
     uniform bool[] driverEulerTwists
-    uniform string[] driverMatrices
     uniform double3[] driverOrients (
         customData = {
             string userDocBrief = "**Optional property**."

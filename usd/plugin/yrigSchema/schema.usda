@@ -87,7 +87,6 @@ class PoseInterpolator "PoseInterpolator" (
         doc = "**Optional property**. The Maya attribute path for each controller."
     )
     uniform bool[] driverEulerTwists
-    uniform string[] driverMatrices
     uniform double3[] driverOrients (
         doc = """**Optional property**. 
         If set, the orient will be set when it can't be connected to a driver joint."""
