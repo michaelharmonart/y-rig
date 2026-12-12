@@ -40,6 +40,18 @@ class AnimCurve "AnimCurve" (
     uniform bool weightedTangents = 0
 }
 
+class Deformer "Deformer" (
+    customData = {
+        string userDocBrief = "y-rig representation of a deformer."
+    }
+)
+{
+    uniform string[] inputGeometries
+    uniform string[] originalGeometries
+    uniform string[] outputGeometries
+    rel weightMaps
+}
+
 class WeightMap "WeightMap" (
     customData = {
         string userDocBrief = "y-rig representation of a generic Weight Map."
@@ -59,15 +71,88 @@ class WeightMap "WeightMap" (
     uniform float[] weights
 }
 
-class Deformer "Deformer" (
+class PoseInterpolator "PoseInterpolator" (
     customData = {
-        string userDocBrief = "y-rig representation of a deformer."
+        string userDocBrief = "y-rig representation of a Maya poseInterpolator node."
     }
 )
 {
-    uniform string[] inputGeometries
-    uniform string[] originalGeometries
-    uniform string[] outputGeometries
-    rel weightMaps
+    uniform bool allowNegativeWeights = 0
+    uniform int2[] driverControllerIndices (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform string[] driverControllers (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform bool[] driverEulerTwists
+    uniform string[] driverMatrices
+    uniform double3[] driverOrients (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform double3[] driverRotateAxes (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform string[] drivers
+    uniform token[] driverTwistAxes (
+        allowedTokens = ["x", "y", "z"]
+    )
+    uniform bool enableRotation = 1
+    uniform bool enableTranslation = 0
+    uniform token interpolation = "linear" (
+        allowedTokens = ["linear", "gaussian"]
+    )
+    uniform float outputSmoothing = 0
+    uniform double regularization = 0
+}
+
+class PoseInterpolatorPose "PoseInterpolatorPose" (
+    customData = {
+        string userDocBrief = "y-rig representation of a Maya poseInterpolator pose."
+    }
+)
+{
+    uniform int2[] controllerItemIndices (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform token[] controllerItemTypes (
+        allowedTokens = ["bool", "char", "short", "int", "int64", "float", "double"]
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform double[] controllerItemValues (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform float gaussianFalloff = 1
+    uniform bool isEnabled = 1
+    uniform bool isIndependent = 0
+    uniform string[] outputs = []
+    uniform float poseRotationFalloff = 180
+    uniform quatd[] poseRotations (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform float poseTranslationFalloff = 0
+    uniform point3d[] poseTranslations (
+        customData = {
+            string userDocBrief = "**Optional property**."
+        }
+    )
+    uniform token poseType = "swingTwist" (
+        allowedTokens = ["swingTwist", "swingOnly", "twistOnly"]
+    )
 }
 

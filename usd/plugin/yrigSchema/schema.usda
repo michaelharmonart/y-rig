@@ -46,6 +46,17 @@ class AnimCurve "AnimCurve" (
     uniform bool weightedTangents = 0
 }
 
+class Deformer "Deformer" (
+    doc = "y-rig representation of a deformer."
+    inherits = </Typed>
+)
+{
+    uniform string[] inputGeometries
+    uniform string[] originalGeometries
+    uniform string[] outputGeometries
+    rel weightMaps
+}
+
 class WeightMap "WeightMap" (
     doc = "y-rig representation of a generic Weight Map."
     inherits = </Typed>
@@ -56,21 +67,82 @@ class WeightMap "WeightMap" (
     )
     uniform int[] pointIndices (
         doc = """**Optional property**. Indices into the original geometry that
-            correspond to the values in *weights*. If
-            authored, the number of elements must be equal to the number of elements
-            in the *weights* array."""
+            correspond to the values in *weights*. If authored, the number of 
+            elements must be equal to the number of elements in the *weights* array."""
     )
     uniform float[] weights
 }
 
-class Deformer "Deformer" (
-    doc = "y-rig representation of a deformer."
+class PoseInterpolator "PoseInterpolator" (
+    doc = "y-rig representation of a Maya poseInterpolator node."
     inherits = </Typed>
 )
 {
-    uniform string[] inputGeometries
-    uniform string[] originalGeometries
-    uniform string[] outputGeometries
-    rel weightMaps
+    uniform bool allowNegativeWeights = 0
+    uniform int2[] driverControllerIndices (
+        doc = """**Optional property**. 
+        Each pair is (driver logical index in maya, driverController logical index for that driver)."""
+    )
+    uniform string[] driverControllers (
+        doc = "**Optional property**. The Maya attribute path for each controller."
+    )
+    uniform bool[] driverEulerTwists
+    uniform string[] driverMatrices
+    uniform double3[] driverOrients (
+        doc = """**Optional property**. 
+        If set, the orient will be set when it can't be connected to a driver joint."""
+    )
+    uniform double3[] driverRotateAxes (
+        doc = """**Optional property**. 
+        If set, the rotateAxiswill be set when it can't be connected to a driver transform."""
+    )
+    uniform string[] drivers
+    uniform token[] driverTwistAxes (
+        allowedTokens = ["x", "y", "z"]
+    )
+    uniform bool enableRotation = 1
+    uniform bool enableTranslation = 0
+    uniform token interpolation = "linear" (
+        allowedTokens = ["linear", "gaussian"]
+    )
+    uniform float outputSmoothing = 0
+    uniform double regularization = 0
+}
+
+class PoseInterpolatorPose "PoseInterpolatorPose" (
+    doc = "y-rig representation of a Maya poseInterpolator pose."
+    inherits = </Typed>
+)
+{
+    uniform int2[] controllerItemIndices (
+        doc = """**Optional property**. 
+        Each pair contains the Maya logical indices
+        (poseControllerData index, poseControllerDataItem index).
+        Entries must be unique and correspond elementwise to
+        controllerItemNames, controllerItemTypes, and controllerItemValues."""
+    )
+    uniform token[] controllerItemTypes (
+        allowedTokens = ["bool", "char", "short", "int", "int64", "float", "double"]
+        doc = "**Optional property**. Maya type for each controller value in controllerItemValues."
+    )
+    uniform double[] controllerItemValues (
+        doc = """**Optional property**. 
+        Flat array of all controllers values, corresponding to the indices in controllerItemIndices."""
+    )
+    uniform float gaussianFalloff = 1
+    uniform bool isEnabled = 1
+    uniform bool isIndependent = 0
+    uniform string[] outputs = []
+    uniform float poseRotationFalloff = 180
+    uniform quatd[] poseRotations (
+        doc = "**Optional property**. If not specified, all pose rotations will be assumed to be identity."
+    )
+    uniform float poseTranslationFalloff = 0
+    uniform point3d[] poseTranslations (
+        doc = "**Optional property**. If not specified, all pose translations will be assumed to be identity."
+    )
+    uniform token poseType = "swingTwist" (
+        allowedTokens = ["swingTwist", "swingOnly", "twistOnly"]
+    )
 }
 
