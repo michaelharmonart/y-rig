@@ -155,11 +155,43 @@ class PoseInterpolatorInterpolation(IntEnum):
     LINEAR = 0
     GAUSSIAN = 1
 
+    @property
+    def usd_token(self) -> str:
+        match self:
+            case PoseInterpolatorInterpolation.LINEAR:
+                return "linear"
+            case PoseInterpolatorInterpolation.GAUSSIAN:
+                return "gaussian"
+
+    @classmethod
+    def from_usd_token(cls, token: str) -> PoseInterpolatorInterpolation:
+        for member in cls:
+            if member.usd_token == token:
+                return member
+        raise ValueError(f"Unknown poseInterpolator interpolation token: {token!r}")
+
 
 class PoseInterpolatorPoseType(IntEnum):
     SWING_AND_TWIST = 0
     SWING_ONLY = 1
     TWIST_ONLY = 2
+
+    @property
+    def usd_token(self) -> str:
+        match self:
+            case PoseInterpolatorPoseType.SWING_AND_TWIST:
+                return "swingTwist"
+            case PoseInterpolatorPoseType.SWING_ONLY:
+                return "swingOnly"
+            case PoseInterpolatorPoseType.TWIST_ONLY:
+                return "twistOnly"
+
+    @classmethod
+    def from_usd_token(cls, token: str) -> PoseInterpolatorPoseType:
+        for member in cls:
+            if member.usd_token == token:
+                return member
+        raise ValueError(f"Unknown poseInterpolator pose type token: {token!r}")
 
 
 class PoseInterpolatorPoseControllerDataItemType(IntEnum):
@@ -382,6 +414,23 @@ class UnsignedAxis(IntEnum):
     X = 0
     Y = 1
     Z = 2
+
+    @property
+    def usd_token(self) -> str:
+        match self:
+            case UnsignedAxis.X:
+                return "x"
+            case UnsignedAxis.Y:
+                return "y"
+            case UnsignedAxis.Z:
+                return "z"
+
+    @classmethod
+    def from_usd_token(cls, token: str) -> UnsignedAxis:
+        for member in cls:
+            if member.usd_token == token:
+                return member
+        raise ValueError(f"Unknown unsigned axis token: {token!r}")
 
 
 class UvPinNormalOverride(IntEnum):
