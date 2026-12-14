@@ -9,6 +9,12 @@ from .naming import (
 )
 from .storage import save_settings
 
+from .metadata import (
+    AnimationMetadata,
+    get_metadata_path,
+    save_metadata,
+)
+
 
 @dataclass
 class ExportJob:
@@ -17,6 +23,7 @@ class ExportJob:
     frame_range: FrameRange
     namespace: str
     export_model: bool
+    shot_name: str
 
 
 def create_export_jobs(
@@ -40,7 +47,7 @@ def create_export_jobs(
         frame_range: FrameRange,
     ) -> None:
 
-        frame_range.validate()
+        frame_range.validate()  
 
         jobs.append(
             ExportJob(
@@ -49,6 +56,7 @@ def create_export_jobs(
                 frame_range=frame_range,
                 namespace=settings.namespace,
                 export_model=settings.export_model,
+                shot_name=shot_name,
             )
         )
 
@@ -86,8 +94,9 @@ def create_export_jobs(
     return jobs
 
 
+
 def export_animation(job: ExportJob) -> None:
-    """Exports a single animation using a clean skeleton."""
+    """Export an animation and its accompanying metadata."""
 
     from yrig.ue.anim_export import (
         publish_rig_animation,
@@ -106,14 +115,39 @@ def export_animation(job: ExportJob) -> None:
         exist_ok=True,
     )
 
+    metadata = AnimationMetadata(
+        name=job.name,
+        character=rig,
+        namespace=job.namespace,
+        shot=job.shot_name,
+        frame_range=job.frame_range,
+        export_start=0,
+        export_model=job.export_model,
+    )
+
+    # Invalidate old metadata before republishing so a failed
+    # export cannot leave misleading metadata beside the FBX.
+    get_metadata_path(job.path).unlink(missing_ok=True)
+
     publish_rig_animation(
         path=job.path,
         rig=rig,
         namespace=job.namespace,
         frame_range=job.frame_range.as_tuple(),
         export_model=job.export_model,
-        export_start=0,
+        export_start=metadata.export_start,
     )
+
+    if not job.path.is_file():
+        raise RuntimeError(
+            f"Animation FBX was not created: {job.path}"
+        )
+
+    save_metadata(
+        fbx_path=job.path,
+        metadata=metadata,
+    )
+
 
 
 def publish_animations(
@@ -130,10 +164,21 @@ def publish_animations(
     )
 
     if not overwrite:
-        existing = [str(job.path) for job in jobs if job.path.exists()]
+        existing = [
+            str(path)
+            for job in jobs
+            for path in (
+                job.path,
+                get_metadata_path(job.path),
+            )
+            if path.exists()
+        ]
 
         if existing:
-            raise FileExistsError("The following animations already exist:\n" + "\n".join(existing))
+            raise FileExistsError(
+                "The following publish files already exist:\n"
+                + "\n".join(existing)
+            )
 
     exported_paths = []
 
