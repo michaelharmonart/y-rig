@@ -3,7 +3,7 @@ import logging
 from maya import cmds
 from maya.api.OpenMaya import MFnDependencyNode, MObject
 from maya.api.OpenMayaAnim import MFnAnimCurve
-from pxr import Usd, Vt
+from pxr import Sdf, Usd, Vt
 
 from yrig.maya_api.enum import KeyframeInfinityType, KeyframeTangentType
 from yrig.maya_api.node import AnimCurveUU
@@ -13,7 +13,7 @@ from yrig.maya_api.utils import get_depend_node, get_plug
 log = logging.getLogger(__name__)
 
 
-def merge_driven_key_from_prim(prim: Usd.Prim) -> AnimCurveNode:
+def apply_driven_key_from_prim(prim: Usd.Prim) -> AnimCurveNode:
     driven_key_name = prim.GetName()
 
     output_attr = prim.GetAttribute("output")
@@ -140,10 +140,13 @@ def merge_driven_key_from_prim(prim: Usd.Prim) -> AnimCurveNode:
     return driven_key
 
 
-def apply_scene_driven_keys_data(stage: Usd.Stage) -> list[AnimCurveNode]:
+def apply_scene_driven_keys_data(
+    stage: Usd.Stage, path: Sdf.Path | str | None = None
+) -> list[AnimCurveNode]:
     applied = []
-    for prim in stage.Traverse():
+    root_prim = stage.GetPrimAtPath(path if path is not None else "/driven_keys")
+    for prim in Usd.PrimRange(root_prim):
         if (prim.GetTypeName() == "AnimCurve") or prim.IsA("AnimCurve"):
-            driven_key = merge_driven_key_from_prim(prim)
+            driven_key = apply_driven_key_from_prim(prim)
             applied.append(driven_key)
     return applied

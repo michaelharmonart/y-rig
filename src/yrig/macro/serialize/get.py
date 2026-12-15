@@ -79,7 +79,16 @@ def define_prim_from_driven_key(
 
 def get_scene_driven_keys_data() -> Sdf.Layer:
     layer = Sdf.Layer.CreateAnonymous()
+
+    root = Sdf.CreatePrimInLayer(layer, "/driven_keys")
+    root.specifier = Sdf.SpecifierDef
+    root.typeName = "Scope"
+    layer.defaultPrim = root.name
+
+    parent_path = root.path
     for driven_key in get_scene_driven_keys():
         driven_key_node = AnimCurveNode.from_existing(driven_key)
-        prim = define_prim_from_driven_key(layer, f"/{driven_key}", driven_key_node)
+        prim = define_prim_from_driven_key(
+            layer, parent_path.AppendChild(driven_key), driven_key_node
+        )
     return layer

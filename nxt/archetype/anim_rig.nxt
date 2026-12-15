@@ -173,10 +173,11 @@
             "/finalize/prune": false,
             "/finalize/prune/blendshapes": true,
             "/io_pair": true,
-            "/psd_import": true,
+            "/psd_import": false,
             "/psd_import/pose_intepolators": true,
             "/psd_import/shapes": true,
-            "/psd_io": true,
+            "/psd_io": false,
+            "/psd_layer": false,
             "/rbf_io": true,
             "/root/rig_hierarchy": true,
             "/setup/root": false,
@@ -187,7 +188,7 @@
             "/tools_window/tools/control_shapes/control_shapes_io": true,
             "/tools_window/tools/control_shapes/control_shapes_io/export": true,
             "/tools_window/tools/control_shapes/control_shapes_io/import": true,
-            "/tools_window/tools/driven_keys_io": true,
+            "/tools_window/tools/driven_keys_io": false,
             "/tools_window/tools/geometry/geometry_io": true,
             "/tools_window/tools/pipe": false,
             "/tools_window/tools/pipe/ingest_model": true,
@@ -227,6 +228,7 @@
                 "rest_pose",
                 "control_shapes",
                 "deformation",
+                "pose_interpolators",
                 "visibility_sets",
                 "macro"
             ]
@@ -301,6 +303,27 @@
                 "if layer_filepath_strings:",
                 "    layer_paths = [Path(filepath) for filepath in layer_filepath_strings]",
                 "    yrig.macro.import_driven_key_layers(layer_paths)"
+            ]
+        },
+        "/apply/pose_interpolators": {
+            "attrs": {
+                "pose_inteprolators_filepath": {
+                    "type": "raw",
+                    "value": "${file::${rig_path}/data/pose_interpolators.usd}"
+                },
+                "pose_interpolator_parent": {
+                    "type": "raw",
+                    "value": "${/setup/root/rbf.rbf_group}"
+                }
+            },
+            "code": [
+                "pose_interpolator_filepath_strings = ${filelist::${pose_inteprolators_filepath}}",
+                "if pose_interpolator_filepath_strings:",
+                "    pose_interpolator_paths = [Path(path_string) for path_string in pose_interpolator_filepath_strings]",
+                "    yrig.rbf.pose_interpolator.import_pose_interpolator_layers(",
+                "        pose_interpolator_paths, ",
+                "        parent=\"${pose_interpolator_parent}\",",
+                "    )"
             ]
         },
         "/apply/rest_pose": {
@@ -810,8 +833,7 @@
         },
         "/psd_import": {
             "child_order": [
-                "shapes",
-                "pose_intepolators"
+                "shapes"
             ],
             "attrs": {
                 "geometry": {
@@ -835,27 +857,6 @@
                     "value": "${psd_path}/${psd_system}"
                 }
             }
-        },
-        "/psd_import/pose_intepolators": {
-            "attrs": {
-                "pose_filepath": {
-                    "type": "raw",
-                    "value": "${file::${psd_system_path}/${psd_system}.ypose}"
-                },
-                "rbf_group": {
-                    "type": "raw",
-                    "value": "${/setup/root/rbf.rbf_group}"
-                }
-            },
-            "code": [
-                "pose_filepath_str = \"${pose_filepath}\"",
-                "if pose_filepath_str:",
-                "    pose_filepath = Path(pose_filepath_str)",
-                "    yrig.rbf.pose_interpolator.import_pose_file(",
-                "        filepath = pose_filepath,",
-                "        parent = \"${rbf_group}\",",
-                "    )"
-            ]
         },
         "/psd_import/shapes": {
             "attrs": {
@@ -893,8 +894,7 @@
         "/psd_io": {
             "instance": "",
             "child_order": [
-                "shape_io",
-                "rbf_io"
+                "shape_io"
             ],
             "attrs": {
                 "psd_directory": {
@@ -916,25 +916,6 @@
                 "system_name": {
                     "type": "raw",
                     "value": "Main"
-                }
-            }
-        },
-        "/psd_io/rbf_io": {
-            "instance": "/rbf_io",
-            "attrs": {
-                "filetype": {
-                    "type": "raw",
-                    "value": ".ypose"
-                },
-                "pair_name": {
-                    "value": "${system_name} RBF"
-                },
-                "pose_directory": {
-                    "value": "${psd_directory}"
-                },
-                "relative_filepath": {
-                    "type": "raw",
-                    "value": "${relative_path_stem}/${psd_system}${filetype}"
                 }
             }
         },
@@ -1004,7 +985,7 @@
                     "value": "rbf"
                 },
                 "relative_filepath": {
-                    "value": "data/psd/name.ypose"
+                    "value": "data/psd/name.usda"
                 }
             }
         },
@@ -1015,14 +996,14 @@
                 "    raise ValueError(f\"Invalid directory: {export_root_path}\")",
                 "export_path = Path(\"${export_path}\")",
                 "",
-                "yrig.rbf.pose_interpolator.export_pose_file(export_path, directories=[\"${pose_directory}\"])"
+                "yrig.rbf.pose_interpolator.export_pose_interpolator_layer(export_path, directories=[\"${pose_directory}\"])"
             ]
         },
         "/rbf_io/import": {
             "code": [
                 "import_path = Path(\"${import_filepath}\")",
                 "",
-                "yrig.rbf.pose_interpolator.import_pose_file(",
+                "yrig.rbf.pose_interpolator.import_pose_interpolator_layers(",
                 "    import_path, ",
                 "    parent=\"${rbf_group}\",",
                 ")"
@@ -1706,6 +1687,51 @@
                 "import_path = Path(\"${import_filepath}\")",
                 "",
                 "yrig.io.import_maya_file(import_path)"
+            ]
+        },
+        "/tools_window/tools/node": {},
+        "/tools_window/tools/pose/pose_interpolator_io": {
+            "instance": "/io_pair",
+            "child_order": [
+                "import",
+                "export"
+            ],
+            "attrs": {
+                "pair_name": {
+                    "value": "Pose Interpolators"
+                },
+                "relative_filepath": {
+                    "value": "data/pose_interpolators.usd"
+                },
+                "text": {
+                    "value": "${title}"
+                }
+            }
+        },
+        "/tools_window/tools/pose/pose_interpolator_io/export": {
+            "code": [
+                "export_root_path = \"${export_root_path}\"",
+                "if not export_root_path or not Path(export_root_path).is_dir():",
+                "    raise ValueError(f\"Invalid directory: {export_root_path}\")",
+                "export_path = Path(\"${export_path}\")",
+                "export_path_resolved = export_path.resolve()",
+                "",
+                "base_layer_filepath_strings = ${filelist::${import_filepath}}",
+                "base_layer_paths = [",
+                "    path",
+                "    for filepath in base_layer_filepath_strings",
+                "    if (path := Path(filepath)).resolve() != export_path_resolved",
+                "]",
+                "",
+                "yrig.rbf.pose_interpolator.export_pose_interpolator_layer(export_path, base_layer_paths)"
+            ]
+        },
+        "/tools_window/tools/pose/pose_interpolator_io/import": {
+            "code": [
+                "layer_filepath_strings = ${filelist::${import_filepath}}",
+                "layer_paths = [Path(filepath) for filepath in layer_filepath_strings]",
+                "",
+                "yrig.rbf.pose_interpolator.import_pose_interpolator_layers(layer_paths, parent=\"rbf\")"
             ]
         },
         "/tools_window/tools/skin": {
