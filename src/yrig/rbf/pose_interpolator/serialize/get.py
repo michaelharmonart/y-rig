@@ -469,14 +469,15 @@ def define_prim_from_pose_interpolator(
     )
     driver_twist_axes_attr.default = driver_twist_axes
 
-    controller_indices_attr = define_attr(
-        pose_interpolator_prim, "driverControllerIndices", Sdf.ValueTypeNames.Int2Array
-    )
-    controller_indices_attr.default = controller_indices
-    controllers_attr = define_attr(
-        pose_interpolator_prim, "driverControllers", Sdf.ValueTypeNames.StringArray
-    )
-    controllers_attr.default = controllers
+    if controller_indices:
+        controller_indices_attr = define_attr(
+            pose_interpolator_prim, "driverControllerIndices", Sdf.ValueTypeNames.Int2Array
+        )
+        controller_indices_attr.default = controller_indices
+        controllers_attr = define_attr(
+            pose_interpolator_prim, "driverControllers", Sdf.ValueTypeNames.StringArray
+        )
+        controllers_attr.default = controllers
 
     pose_names = [pose.pose_name.get() for pose in pose_interpolator.pose]
     normalized_pose_names = [Tf.MakeValidIdentifier(pose_name) for pose_name in pose_names]
@@ -567,20 +568,23 @@ def define_prim_from_pose_interpolator_pose(
             controller_types.append(controller_type)
             controller_values.append(float(controller_value))
 
-    controller_indices_attr = define_attr(
-        pose_prim, "controllerIndices", Sdf.ValueTypeNames.Int2Array
-    )
-    controller_indices_attr.default = controller_indices
-    controller_names_attr = define_attr(
-        pose_prim, "controllerNames", Sdf.ValueTypeNames.StringArray
-    )
-    controller_names_attr.default = controller_names
-    controller_types_attr = define_attr(pose_prim, "controllerTypes", Sdf.ValueTypeNames.TokenArray)
-    controller_types_attr.default = controller_types
-    controller_values_attr = define_attr(
-        pose_prim, "controllerValues", Sdf.ValueTypeNames.DoubleArray
-    )
-    controller_values_attr.default = controller_values
+    if controller_indices:
+        controller_indices_attr = define_attr(
+            pose_prim, "controllerIndices", Sdf.ValueTypeNames.Int2Array
+        )
+        controller_indices_attr.default = controller_indices
+        controller_names_attr = define_attr(
+            pose_prim, "controllerNames", Sdf.ValueTypeNames.StringArray
+        )
+        controller_names_attr.default = controller_names
+        controller_types_attr = define_attr(
+            pose_prim, "controllerTypes", Sdf.ValueTypeNames.TokenArray
+        )
+        controller_types_attr.default = controller_types
+        controller_values_attr = define_attr(
+            pose_prim, "controllerValues", Sdf.ValueTypeNames.DoubleArray
+        )
+        controller_values_attr.default = controller_values
 
     pose_output = pose_interpolator.output[pose_index]
     outputs = pose_output.get_outputs()
