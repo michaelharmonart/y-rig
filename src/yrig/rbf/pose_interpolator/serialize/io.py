@@ -2,12 +2,18 @@ import logging
 from collections.abc import Iterable
 from pathlib import Path
 
+from pxr import Sdf
+
 from yrig.io import confirm_overwrite
 from yrig.io.json import export_json, load_json
+from yrig.maya_api.node import PoseInterpolatorNode
 from yrig.usd import compose_layers
 from yrig.usd.diff import generate_delta_layer
 
-from .apply import apply_pose_interpolator_directory_data
+from .apply import (
+    apply_pose_interpolator_directory_data,
+    import_pose_interpolator_directory_contents_from_prim,
+)
 from .data import PoseInterpolatorFileData
 from .get import (
     get_pose_interpolator_directory_data,
@@ -17,7 +23,7 @@ from .get import (
 log = logging.getLogger(__name__)
 
 
-def export_pose_layer(
+def export_pose_interpolator_layer(
     filepath: Path,
     base_layer_paths: Iterable[Path] | None = None,
     *,
@@ -50,6 +56,20 @@ def export_pose_layer(
     to_export.Export(str(filepath), args={"format": "usda"})
     log.info(f"poseInterpolator data exported to {filepath}")
     return True
+
+
+def import_pose_interpolator_layers(
+    layer_paths: Path | Iterable[Path],
+    prim_paths: Iterable[str | Sdf.Path] | None = None,
+    parent: str | None = None,
+    create_folders: bool = True,
+) -> list[tuple[str, PoseInterpolatorNode]]:
+    stage = compose_layers(layer_paths, prim_paths)
+    pose_interpolators = import_pose_interpolator_directory_contents_from_prim(
+        None, stage.GetPrimAtPath("/pose_interpolators"), 0, parent, create_folders
+    )
+    log.info(f"poseInterpolator data imported from {layer_paths}")
+    return pose_interpolators
 
 
 def import_pose_file(

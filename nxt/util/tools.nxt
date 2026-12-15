@@ -108,6 +108,9 @@
                     "type": "bool",
                     "value": "False"
                 },
+                "text": {
+                    "value": "${title}"
+                },
                 "title": {
                     "type": "raw",
                     "value": "Export ${pair_name}"
@@ -123,6 +126,9 @@
         "/io_pair/import": {
             "instance": "/button",
             "attrs": {
+                "text": {
+                    "value": "${title}"
+                },
                 "title": {
                     "type": "raw",
                     "value": "Import ${pair_name}"

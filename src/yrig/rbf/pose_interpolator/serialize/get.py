@@ -580,4 +580,8 @@ def define_prim_from_pose_interpolator_pose(
     )
     controller_values_attr.default = controller_values
 
+    pose_output = pose_interpolator.output[pose_index]
+    outputs = pose_output.get_outputs()
+    outputs_attr = define_attr(pose_prim, "outputs", Sdf.ValueTypeNames.StringArray)
+    outputs_attr.default = [str(out) for out in outputs]
     return pose_prim

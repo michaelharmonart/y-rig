@@ -38,16 +38,17 @@ def resolve_pose_interpolator_node(
 
 def create_pose_interpolator(
     manager: PoseInterpolatorManagerNode,
-    shape_name: str,
+    name: str,
+    shape_name: str | None = None,
     parent: str | None = None,
     parent_directory_index: int = 0,
 ) -> tuple[str, PoseInterpolatorNode]:
     """Add poseInterpolator to manager and apply data. Returns the transform and shape node of the created poseInterpolator."""
-    pose_interpolator = PoseInterpolatorNode().create(name=shape_name)
-    pose_interpolator_transform = get_transform(str(pose_interpolator))
-    pose_interpolator_transform = cmds.rename(
-        pose_interpolator_transform, shape_name.removesuffix("Shape"), ignoreShape=True
+    pose_interpolator = PoseInterpolatorNode().create(
+        name=shape_name if shape_name is not None else f"{name}Shape"
     )
+    pose_interpolator_transform = get_transform(str(pose_interpolator))
+    pose_interpolator_transform = cmds.rename(pose_interpolator_transform, name, ignoreShape=True)
     if parent is not None:
         cmds.parent(pose_interpolator_transform, parent)
     target_index = manager.pose_interpolator_parent.next_available_index()

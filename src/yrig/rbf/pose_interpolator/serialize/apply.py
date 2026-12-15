@@ -4,8 +4,10 @@ from collections.abc import Iterable
 from enum import StrEnum
 
 from maya import cmds
+from pxr import Gf, Usd, Vt
 
 from yrig.maya_api.attribute import Attribute
+from yrig.maya_api.enum import PoseInterpolatorInterpolation, PoseInterpolatorPoseType, UnsignedAxis
 from yrig.maya_api.node import PoseInterpolatorManagerNode, PoseInterpolatorNode
 from yrig.name import get_short_name
 from yrig.rbf.pose_interpolator.core import (
@@ -158,7 +160,7 @@ def add_pose_interpolator(
 ) -> tuple[str, PoseInterpolatorNode]:
     """Add poseInterpolator to manager and apply data. Returns the transform and shape node of the created poseInterpolator."""
     pose_interpolator_transform, pose_interpolator = create_pose_interpolator(
-        manager, data.name, parent, parent_directory_index
+        manager, data.name.removesuffix("Shape"), data.name, parent, parent_directory_index
     )
     apply_pose_interpolator_data(pose_interpolator, data)
     return pose_interpolator_transform, pose_interpolator
@@ -220,14 +222,14 @@ def merge_pose_interpolator(
 
 def add_pose_interpolator_directory(
     manager: PoseInterpolatorManagerNode,
-    data: PoseInterpolatorDirectoryData,
+    name: str,
     parent_directory_index: int,
 ) -> int:
     """Add poseInterpolator directory to manager and apply data. Returns the index at which the poseInterpolator directory was added."""
     directory_index = manager.pose_interpolator_directory.next_available_index()
     directory = manager.pose_interpolator_directory[directory_index]
 
-    directory.directory_name.set(data.name)
+    directory.directory_name.set(name)
     directory.parent_index.set(parent_directory_index)
     parent_directory_child_indices = manager.pose_interpolator_directory[
         parent_directory_index
@@ -260,7 +262,9 @@ def _import_directory(
     if merge_directories:
         directory_index = find_child_directory_index(manager, parent_directory_index, data.name)
     if directory_index is None:
-        directory_index = add_pose_interpolator_directory(manager, data, parent_directory_index)
+        directory_index = add_pose_interpolator_directory(
+            manager, data.name, parent_directory_index
+        )
 
     if create_folders:
         child_parent = (
@@ -363,3 +367,248 @@ def apply_pose_interpolator_directory_data(
         existing_policy,
     )
     return created
+
+
+def import_directory_from_prim(
+    manager: PoseInterpolatorManagerNode | None,
+    prim: Usd.Prim,
+    parent_directory_index: int,
+    parent: str | None,
+    create_folders: bool = False,
+    merge_directories: bool = True,
+) -> list[tuple[str, PoseInterpolatorNode]]:
+    """Create a directory (and everything below it) under parent_directory_index."""
+    resolved_manager = (
+        PoseInterpolatorManagerNode.from_existing("poseInterpolatorManager")
+        if manager is None
+        else manager
+    )
+    directory_index = None
+    name = prim.GetDisplayName() or prim.GetName()
+    if merge_directories:
+        directory_index = find_child_directory_index(resolved_manager, parent_directory_index, name)
+    if directory_index is None:
+        directory_index = add_pose_interpolator_directory(
+            resolved_manager, name, parent_directory_index
+        )
+
+    if create_folders:
+        child_parent = (
+            _get_or_create_folder(name, parent)
+            if merge_directories
+            else create_transform(name, parent=parent)
+        )
+    else:
+        child_parent = parent
+
+    return import_pose_interpolator_directory_contents_from_prim(
+        resolved_manager,
+        prim,
+        directory_index,
+        parent=child_parent,
+        create_folders=create_folders,
+    )
+
+
+def import_pose_interpolator_directory_contents_from_prim(
+    manager: PoseInterpolatorManagerNode | None,
+    prim: Usd.Prim,
+    parent_directory_index: int,
+    parent: str | None,
+    create_folders: bool = False,
+) -> list[tuple[str, PoseInterpolatorNode]]:
+    resolved_manager = (
+        PoseInterpolatorManagerNode.from_existing("poseInterpolatorManager")
+        if manager is None
+        else manager
+    )
+    created = []
+    for child in prim.GetChildren():
+        child: Usd.Prim = child  # noqa
+        if child.IsA("Scope"):
+            import_directory_from_prim(
+                manager, child, parent_directory_index, parent, create_folders
+            )
+        if (child.GetTypeName() == "PoseInterpolator") or child.IsA("PoseInterpolator"):
+            result = import_pose_interpolator_from_prim(
+                resolved_manager, child, parent, parent_directory_index
+            )
+            if result is not None:
+                created.append(result)
+    return created
+
+
+def import_pose_interpolator_from_prim(
+    manager: PoseInterpolatorManagerNode,
+    prim: Usd.Prim,
+    parent: str | None,
+    parent_directory_index: int,
+) -> tuple[str, PoseInterpolatorNode] | None:
+    """
+    Add the poseInterpolator, or reuse an existing one with the same name in the directory.
+    """
+    pose_interpolator_transform = prim.GetDisplayName() or prim.GetName()
+    pose_interpolator_shape_name = f"{pose_interpolator_transform}Shape"
+    existing: PoseInterpolatorNode | None = find_child_pose_interpolator(
+        manager, parent_directory_index, pose_interpolator_shape_name
+    )
+    if not existing:
+        _, node = create_pose_interpolator(
+            manager,
+            pose_interpolator_transform,
+            pose_interpolator_shape_name,
+            parent,
+            parent_directory_index,
+        )
+    else:
+        node = existing
+
+    apply_pose_interpolator_data_from_prim(prim, node)
+    return (pose_interpolator_transform, node)
+
+
+def apply_pose_interpolator_data_from_prim(
+    prim: Usd.Prim, pose_interpolator: PoseInterpolatorNode
+) -> None:
+    node = pose_interpolator
+
+    allow_negative_weights_attr = prim.GetAttribute("allowNegativeWeights")
+    negative_weights: bool = allow_negative_weights_attr.Get()
+    node.allow_negative_weights.set(negative_weights)
+    enable_rotation_attr = prim.GetAttribute("enableRotation")
+    enable_rotation: bool = enable_rotation_attr.Get()
+    node.enable_rotation.set(enable_rotation)
+    enable_translation_attr = prim.GetAttribute("enableTranslation")
+    enable_translation: bool = enable_translation_attr.Get()
+    node.enable_translation.set(enable_translation)
+    interpolation_attr = prim.GetAttribute("interpolation")
+    interpolation: str = interpolation_attr.Get()
+    node.interpolation.set(PoseInterpolatorInterpolation.from_usd_token(interpolation))
+    output_smoothing_attr = prim.GetAttribute("outputSmoothing")
+    output_smoothing: float = output_smoothing_attr.Get()
+    node.output_smoothing.set(output_smoothing)
+    regularization_attr = prim.GetAttribute("outputSmoothing")
+    regularization: float = regularization_attr.Get()
+    node.regularization.set(regularization)
+
+    drivers_attr = prim.GetAttribute("drivers")
+    drivers: Vt.StringArray = drivers_attr.Get()
+    driver_euler_twists_attr = prim.GetAttribute("driverEulerTwists")
+    driver_euler_twists: Vt.BoolArray = driver_euler_twists_attr.Get()
+    driver_orients_attr = prim.GetAttribute("driverOrients")
+    if driver_orients_attr:
+        driver_orients: Vt.Vec3dArray = driver_orients_attr.Get()
+    else:
+        driver_orients = None
+    driver_rotate_axes_attr = prim.GetAttribute("driverRotateAxes")
+    if driver_rotate_axes_attr:
+        driver_rotate_axes: Vt.Vec3dArray = driver_rotate_axes_attr.Get()
+    else:
+        driver_rotate_axes = None
+    driver_twist_axes_attr = prim.GetAttribute("driverTwistAxes")
+    driver_twist_axes: Vt.StringArray = driver_twist_axes_attr.Get()
+
+    node.driver.clear()
+    for driver_index, (driver, euler_twist, twist_axis) in enumerate(
+        zip(drivers, driver_euler_twists, driver_twist_axes, strict=True)
+    ):
+        driver_attr = node.driver[driver_index]
+        try:
+            driver_attr.driver_matrix.connect_from(driver)
+        except Exception:
+            log.warning(
+                "Couldn't connect %s to from the source attribute specified in the data: %s",
+                driver_attr.driver_matrix,
+                driver,
+            )
+        driver_attr.driver_euler_twist.set(euler_twist)
+        driver_attr.driver_twist_axis.set(UnsignedAxis.from_usd_token(twist_axis))
+        driver_node: str = driver.split(".", 1)[0]
+        try:
+            driver_attr.driver_orient.connect_from(f"{driver_node}.jointOrient")
+        except Exception:
+            if driver_orients is not None:
+                driver_attr.driver_orient.set(driver_orients[driver_index])
+            else:
+                log.warning(
+                    f"Couldn't connect orient to {driver_node}, and no stored orient was found to apply!"
+                )
+        try:
+            driver_attr.driver_rotate_axis.connect_from(f"{driver_node}.rotateAxis")
+        except Exception:
+            if driver_rotate_axes is not None:
+                driver_attr.driver_rotate_axis.set(driver_rotate_axes[driver_index])
+            else:
+                log.warning(
+                    f"Couldn't connect rotate axis to {driver_node}, and no stored rotate axis was found to apply!"
+                )
+
+    node.pose.clear()
+    pose_index = 0
+    for child_prim in Usd.PrimRange(prim):
+        if (child_prim.GetTypeName() == "PoseInterpolatorPose") or child_prim.IsA(
+            "PoseInterpolatorPose"
+        ):
+            apply_pose_interpolator_pose_from_prim(child_prim, pose_interpolator, pose_index)
+            pose_index += 1
+
+
+def apply_pose_interpolator_pose_from_prim(
+    prim: Usd.Prim, pose_interpolator: PoseInterpolatorNode, pose_index: int
+) -> None:
+    pose = pose_interpolator.pose[pose_index]
+
+    gaussian_falloff_attr = prim.GetAttribute("gaussianFalloff")
+    gaussian_falloff: float = gaussian_falloff_attr.Get()
+    pose.pose_falloff.set(gaussian_falloff)
+    is_enabled_attr = prim.GetAttribute("isEnabled")
+    is_enabled: bool = is_enabled_attr.Get()
+    pose.is_enabled.set(is_enabled)
+    is_independent_attr = prim.GetAttribute("isIndependent")
+    is_independent: bool = is_independent_attr.Get()
+    pose.is_independent.set(is_independent)
+    rotation_falloff_attr = prim.GetAttribute("poseRotationFalloff")
+    if rotation_falloff_attr:
+        rotation_falloff: float = rotation_falloff_attr.Get()
+        pose.pose_rotation_falloff.set(rotation_falloff)
+    translation_falloff_attr = prim.GetAttribute("poseTranslationFalloff")
+    if translation_falloff_attr:
+        translation_falloff: float = translation_falloff_attr.Get()
+        if not math.isclose(translation_falloff, 0):
+            pose.pose_translation_falloff.set(translation_falloff)
+    pose_type_attr = prim.GetAttribute("poseType")
+    pose_type = PoseInterpolatorPoseType.from_usd_token(pose_type_attr.Get())
+    pose.pose_type.set(pose_type)
+
+    num_drivers = len(pose_interpolator.driver.get_indices())
+
+    pose_rotations_attr = prim.GetAttribute("poseRotations")
+    if pose_rotations_attr:
+        pose_rotations: Vt.QuatdArray = pose_rotations_attr.Get()
+        for index, rotation in enumerate(pose_rotations):
+            rotation: Gf.Quatd = rotation  # noqa
+            r = rotation.imaginary
+            rotation_tuple: tuple[float, float, float, float] = (r[0], r[1], r[2], rotation.real)  # type: ignore
+            pose.pose_rotation[index].set(rotation_tuple)
+    else:
+        for index in range(num_drivers):
+            pose.pose_rotation[index].set((0, 0, 0, 1))
+    pose_translations_attr = prim.GetAttribute("poseTranslations")
+    if pose_translations_attr:
+        pose_translations: Vt.Vec3dArray = pose_translations_attr.Get()
+        for index, translation in enumerate(pose_translations):
+            pose.pose_translation[index].set(translation)
+    else:
+        for index in range(num_drivers):
+            pose.pose_translation[index].set((0, 0, 0))
+
+    outputs_attr = prim.GetAttribute("outputs")
+    outputs: Vt.StringArray = outputs_attr.Get()
+    for output in outputs:
+        pose_output = pose_interpolator.output[pose_index]
+        try:
+            pose_output.connect_to(output)
+        except Exception:
+            log.warning(
+                f"Couldn't connect {pose_output} to the output specified in the data: {output}"
+            )

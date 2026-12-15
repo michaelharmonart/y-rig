@@ -140,7 +140,9 @@ def mirror_pose_interpolators(
             # TODO: Make this put the new poseInterpolator in the correct mirrored directory and parent
             manager = PoseInterpolatorManagerNode.from_existing("poseInterpolatorManager")
             _, mirrored_pose_interpolator_node = create_pose_interpolator(
-                manager, mirrored_pose_interpolator
+                manager,
+                mirrored_pose_interpolator.removesuffix("Shape"),
+                mirrored_pose_interpolator,
             )
 
         mirror_pose_interpolator(
