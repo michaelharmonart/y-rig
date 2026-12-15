@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""In-memory pose data used by mirroring."""
 
 from dataclasses import dataclass
 
@@ -60,15 +60,3 @@ class PoseInterpolatorData:
     drivers: list[PoseInterpolatorDriverData]
     poses: list[PoseInterpolatorPoseData]
     outputs: list[list[str]]
-
-
-@dataclass
-class PoseInterpolatorDirectoryData:
-    name: str
-    directories: list[PoseInterpolatorDirectoryData]
-    pose_interpolators: list[PoseInterpolatorData]
-
-
-@dataclass
-class PoseInterpolatorFileData:
-    directory: PoseInterpolatorDirectoryData

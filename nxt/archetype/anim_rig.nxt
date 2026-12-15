@@ -985,7 +985,7 @@
                     "value": "rbf"
                 },
                 "relative_filepath": {
-                    "value": "data/psd/name.ypose"
+                    "value": "data/psd/name.usda"
                 }
             }
         },
@@ -996,14 +996,14 @@
                 "    raise ValueError(f\"Invalid directory: {export_root_path}\")",
                 "export_path = Path(\"${export_path}\")",
                 "",
-                "yrig.rbf.pose_interpolator.export_pose_file(export_path, directories=[\"${pose_directory}\"])"
+                "yrig.rbf.pose_interpolator.export_pose_interpolator_layer(export_path, directories=[\"${pose_directory}\"])"
             ]
         },
         "/rbf_io/import": {
             "code": [
                 "import_path = Path(\"${import_filepath}\")",
                 "",
-                "yrig.rbf.pose_interpolator.import_pose_file(",
+                "yrig.rbf.pose_interpolator.import_pose_interpolator_layers(",
                 "    import_path, ",
                 "    parent=\"${rbf_group}\",",
                 ")"

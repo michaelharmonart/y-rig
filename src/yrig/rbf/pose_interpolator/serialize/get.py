@@ -9,27 +9,18 @@ from pxr import Gf, Sdf, Tf, Vt
 from yrig.maya_api.enum import PoseInterpolatorPoseControllerDataItemType
 from yrig.maya_api.node import PoseInterpolatorManagerNode, PoseInterpolatorNode
 from yrig.rbf.pose_interpolator.core import resolve_pose_interpolator_node
-from yrig.rbf.pose_interpolator.serialize.directory import (
-    get_directory_indices,
-    get_pose_interpolator_indices,
-)
 from yrig.transform import get_transform
 from yrig.usd.attribute import define_attr
 
 from .data import (
     PoseInterpolatorControllerDataItem,
     PoseInterpolatorData,
-    PoseInterpolatorDirectoryData,
     PoseInterpolatorDriverData,
     PoseInterpolatorPoseControllerData,
     PoseInterpolatorPoseData,
 )
 
 log = logging.getLogger(__name__)
-
-
-def _str_or_none(value: object | None) -> str | None:
-    return None if value is None else str(value)
 
 
 def get_pose_interpolator_data(
@@ -122,111 +113,6 @@ def get_pose_interpolator_data(
         poses=poses,
         outputs=outputs,
     )
-
-
-def _get_pose_interpolator_directory_data(
-    manager: PoseInterpolatorManagerNode,
-    index: int,
-    directory_indices: set[int],
-    pose_interpolator_indices: set[int],
-    export_all: bool,
-    ancestor_selected: bool = False,
-) -> PoseInterpolatorDirectoryData | None:
-    """
-    Collect pose-interpolator data from a directory.
-
-    A directory is retained when:
-    - It was explicitly selected.
-    - One of its ancestors was selected.
-    - It contains a selected child directory.
-    - It contains a selected pose interpolator.
-    """
-    directory = manager.pose_interpolator_directory[index]
-
-    directory_selected = export_all or ancestor_selected or index in directory_indices
-
-    child_indices = directory.child_indices.get()
-    child_directories = []
-    child_pose_interpolators = []
-    for child_index in child_indices:
-        if child_index < 0:
-            child_directory_data = _get_pose_interpolator_directory_data(
-                manager,
-                -child_index,
-                directory_indices,
-                pose_interpolator_indices,
-                export_all,
-                ancestor_selected=directory_selected,
-            )
-            if child_directory_data is not None:
-                child_directories.append(child_directory_data)
-        else:
-            if directory_selected or child_index in pose_interpolator_indices:
-                parent_attr = manager.pose_interpolator_parent[child_index]
-                source_attr = parent_attr.get_input()
-                if source_attr is None:
-                    raise RuntimeError(
-                        f"Couldn't find a poseInterpolator connected to {source_attr}"
-                    )
-                source_node = str(source_attr).split(".", 1)[0]
-                child_pose_interpolators.append(get_pose_interpolator_data(source_node))
-
-    should_keep_directory = (
-        index == 0 or directory_selected or child_directories or child_pose_interpolators
-    )
-
-    if not should_keep_directory:
-        return None
-
-    return PoseInterpolatorDirectoryData(
-        name=directory.directory_name.get(),
-        directories=child_directories,
-        pose_interpolators=child_pose_interpolators,
-    )
-
-
-def get_pose_interpolator_directory_data(
-    directories: Iterable[str] | None = None,
-    pose_interpolators: Iterable[str] | None = None,
-) -> PoseInterpolatorDirectoryData:
-    """
-    Get serialized pose-interpolator directory data.
-
-    Args:
-        directories: Directory names to export. Every pose interpolator and
-            nested directory below a selected directory is exported.
-        pose_interpolators: Pose-interpolator names to export.
-
-    Ancestor directories are automatically retained for selected pose
-    interpolators and nested selected directories.
-    """
-    manager = PoseInterpolatorManagerNode.from_existing("poseInterpolatorManager")
-    export_all = directories is None and pose_interpolators is None
-
-    if export_all:
-        directory_indices: set[int] = set()
-        pose_interpolator_indices: set[int] = set()
-    else:
-        directory_names = set(directories or ())
-        pose_interpolator_names = set(pose_interpolators or ())
-
-        directory_indices = set(get_directory_indices(manager, directory_names).values())
-        pose_interpolator_indices = set(
-            get_pose_interpolator_indices(manager, pose_interpolator_names).values()
-        )
-
-    directory_data = _get_pose_interpolator_directory_data(
-        manager=manager,
-        index=0,
-        directory_indices=directory_indices,
-        pose_interpolator_indices=pose_interpolator_indices,
-        export_all=export_all,
-    )
-
-    if directory_data is None:
-        raise RuntimeError(f"Couldn't create pose-interpolator directory data for index {0}")
-
-    return directory_data
 
 
 def get_pose_interpolators_layer_data(

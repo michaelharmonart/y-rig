@@ -1,7 +1,5 @@
 import logging
 import math
-from collections.abc import Iterable
-from enum import StrEnum
 
 from maya import cmds
 from pxr import Gf, Usd, Vt
@@ -20,29 +18,11 @@ from yrig.rbf.pose_interpolator.core import (
     resolve_pose_interpolator_node,
     resolve_pose_interpolator_shape,
 )
-from yrig.rbf.pose_interpolator.serialize.directory import (
-    filter_pose_interpolator_directory_data,
-    find_child_directory_index,
-    get_directory_indices,
-)
 from yrig.transform import create_transform, get_transform
 
-from .data import (
-    PoseInterpolatorData,
-    PoseInterpolatorDirectoryData,
-)
+from .data import PoseInterpolatorData
 
 log = logging.getLogger(__name__)
-
-
-class ExistingPolicy(StrEnum):
-    UPDATE = "update"
-    SKIP = "skip"
-    DUPLICATE = "duplicate"
-
-
-IDENTITY_ROTATION = (0.0, 0.0, 0.0, 1.0)
-IDENTITY_TRANSLATION = (0.0, 0.0, 0.0)
 
 
 def _apply_attribute(
@@ -55,6 +35,23 @@ def _apply_attribute(
         attribute.connect_from(source)
     except Exception:
         attribute.set(value)
+
+
+def find_child_directory_index(
+    manager: PoseInterpolatorManagerNode,
+    parent_directory_index: int,
+    name: str,
+) -> int | None:
+    """Return the index of the direct child directory called ``name``, or None."""
+    child_indices = manager.pose_interpolator_directory[parent_directory_index].child_indices.get()
+    for child_index in child_indices:
+        if child_index >= 0:  # positive entries are poseInterpolators
+            continue
+        directory_index = -child_index
+        directory = manager.pose_interpolator_directory[directory_index]
+        if directory.directory_name.get() == name:
+            return directory_index
+    return None
 
 
 def apply_pose_interpolator_data(
@@ -157,20 +154,6 @@ def apply_pose_interpolator_data(
                 )
 
 
-def add_pose_interpolator(
-    manager: PoseInterpolatorManagerNode,
-    data: PoseInterpolatorData,
-    parent: str | None = None,
-    parent_directory_index: int = 0,
-) -> tuple[str, PoseInterpolatorNode]:
-    """Add poseInterpolator to manager and apply data. Returns the transform and shape node of the created poseInterpolator."""
-    pose_interpolator_transform, pose_interpolator = create_pose_interpolator(
-        manager, data.name.removesuffix("Shape"), data.name, parent, parent_directory_index
-    )
-    apply_pose_interpolator_data(pose_interpolator, data)
-    return pose_interpolator_transform, pose_interpolator
-
-
 def find_child_pose_interpolator(
     manager: PoseInterpolatorManagerNode,
     parent_directory_index: int,
@@ -196,33 +179,6 @@ def find_child_pose_interpolator(
             resolve_pose_interpolator_shape(source_node)
             return PoseInterpolatorNode.from_existing(source_node)
     return None
-
-
-def merge_pose_interpolator(
-    manager: PoseInterpolatorManagerNode,
-    data: PoseInterpolatorData,
-    parent: str | None,
-    parent_directory_index: int,
-    existing_policy: ExistingPolicy = ExistingPolicy.UPDATE,
-) -> tuple[str, PoseInterpolatorNode] | None:
-    """
-    Add the poseInterpolator, or reuse an existing one with the same name in the directory.
-    Returns None if it already exists and the policy is "skip".
-    """
-    if existing_policy != "duplicate":
-        existing = find_child_pose_interpolator(manager, parent_directory_index, data.name)
-        if existing is not None:
-            if existing_policy == "skip":
-                return None
-            apply_pose_interpolator_data(existing, data)
-            transform = get_transform(str(existing))
-            if parent is not None:
-                current_parent = cmds.listRelatives(transform, parent=True, fullPath=True)
-                if not current_parent or current_parent[0] != cmds.ls(parent, long=True)[0]:
-                    transform = cmds.parent(transform, parent)[0]
-            return transform, existing
-
-    return add_pose_interpolator(manager, data, parent, parent_directory_index)
 
 
 def add_pose_interpolator_directory(
@@ -251,127 +207,6 @@ def _get_or_create_folder(name: str, parent: str | None) -> str:
     if cmds.objExists(path):
         return cmds.ls(path, long=True)[0]
     return create_transform(named, parent=parent)
-
-
-def _import_directory(
-    manager: PoseInterpolatorManagerNode,
-    data: PoseInterpolatorDirectoryData,
-    parent_directory_index: int,
-    parent: str | None,
-    create_folders: bool = False,
-    merge_directories: bool = True,
-    existing_policy: ExistingPolicy = ExistingPolicy.UPDATE,
-) -> list[tuple[str, PoseInterpolatorNode]]:
-    """Create a directory (and everything below it) under parent_directory_index."""
-    directory_index = None
-    if merge_directories:
-        directory_index = find_child_directory_index(manager, parent_directory_index, data.name)
-    if directory_index is None:
-        directory_index = add_pose_interpolator_directory(
-            manager, data.name, parent_directory_index
-        )
-
-    if create_folders:
-        child_parent = (
-            _get_or_create_folder(data.name, parent)
-            if merge_directories
-            else create_transform(data.name, parent=parent)
-        )
-    else:
-        child_parent = parent
-
-    return _import_directory_contents(
-        manager,
-        data,
-        directory_index,
-        parent=child_parent,
-        existing_policy=existing_policy,
-        create_folders=create_folders,
-    )
-
-
-def _import_directory_contents(
-    manager: PoseInterpolatorManagerNode,
-    data: PoseInterpolatorDirectoryData,
-    parent_directory_index: int,
-    parent: str | None,
-    create_folders: bool = False,
-    merge_directories: bool = True,
-    existing_policy: ExistingPolicy = ExistingPolicy.UPDATE,
-) -> list[tuple[str, PoseInterpolatorNode]]:
-    created = []
-    for child in data.directories:
-        created.extend(
-            _import_directory(
-                manager,
-                child,
-                parent_directory_index,
-                parent,
-                create_folders,
-                merge_directories,
-                existing_policy,
-            )
-        )
-    for pose_interpolator_data in data.pose_interpolators:
-        result = merge_pose_interpolator(
-            manager, pose_interpolator_data, parent, parent_directory_index, existing_policy
-        )
-        if result is not None:
-            created.append(result)
-    return created
-
-
-def apply_pose_interpolator_directory_data(
-    data: PoseInterpolatorDirectoryData,
-    *,
-    directories: Iterable[str] | None = None,
-    pose_interpolators: Iterable[str] | None = None,
-    parent_directory: str | None = None,
-    parent: str | None = None,
-    create_folders: bool = False,
-    merge_directories: bool = True,
-    existing_policy: ExistingPolicy = ExistingPolicy.UPDATE,
-) -> list[tuple[str, PoseInterpolatorNode]]:
-    """
-    Import directory data into the poseInterpolatorManager.
-
-    Args:
-        data: Root directory data loaded from a file.
-        directories: Directory names to import (with everything below them).
-        pose_interpolators: poseInterpolator names (shape or transform) to import.
-        parent_directory: Manager directory to import into. Defaults to the root.
-        parent: Optional DAG parent for the created poseInterpolator transforms.
-
-    If neither ``directories`` nor ``pose_interpolators`` is given, everything in
-    the file is imported.
-
-    Returns:
-        The (transform, shape node) pair of every created poseInterpolator.
-    """
-    manager = PoseInterpolatorManagerNode.from_existing("poseInterpolatorManager")
-
-    parent_directory_index = 0
-    if parent_directory is not None:
-        parent_directory_index = get_directory_indices(manager, {parent_directory})[
-            parent_directory
-        ]
-
-    directory_names = set(directories) if directories is not None else None
-    pose_interpolator_names = set(pose_interpolators) if pose_interpolators is not None else None
-
-    filtered_data = filter_pose_interpolator_directory_data(
-        data, directory_names, pose_interpolator_names
-    )
-    created = _import_directory_contents(
-        manager,
-        filtered_data,
-        parent_directory_index,
-        parent,
-        create_folders,
-        merge_directories,
-        existing_policy,
-    )
-    return created
 
 
 def import_directory_from_prim(
