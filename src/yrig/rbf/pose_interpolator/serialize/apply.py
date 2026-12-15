@@ -7,7 +7,12 @@ from maya import cmds
 from pxr import Gf, Usd, Vt
 
 from yrig.maya_api.attribute import Attribute
-from yrig.maya_api.enum import PoseInterpolatorInterpolation, PoseInterpolatorPoseType, UnsignedAxis
+from yrig.maya_api.enum import (
+    PoseInterpolatorInterpolation,
+    PoseInterpolatorPoseControllerDataItemType,
+    PoseInterpolatorPoseType,
+    UnsignedAxis,
+)
 from yrig.maya_api.node import PoseInterpolatorManagerNode, PoseInterpolatorNode
 from yrig.name import get_short_name
 from yrig.rbf.pose_interpolator.core import (
@@ -139,7 +144,7 @@ def apply_pose_interpolator_data(
         desired_connections = set(output)
         current_connections = {str(attr) for attr in output_attr.get_outputs()}
         for destination in current_connections - desired_connections:
-            output_attr.disconnect_from(destination)
+            output_attr.disconnect_to(destination)
 
         for destination in desired_connections - current_connections:
             try:
@@ -487,7 +492,7 @@ def apply_pose_interpolator_data_from_prim(
     output_smoothing_attr = prim.GetAttribute("outputSmoothing")
     output_smoothing: float = output_smoothing_attr.Get()
     node.output_smoothing.set(output_smoothing)
-    regularization_attr = prim.GetAttribute("outputSmoothing")
+    regularization_attr = prim.GetAttribute("regularization")
     regularization: float = regularization_attr.Get()
     node.regularization.set(regularization)
 
@@ -543,6 +548,26 @@ def apply_pose_interpolator_data_from_prim(
                     f"Couldn't connect rotate axis to {driver_node}, and no stored rotate axis was found to apply!"
                 )
 
+    driver_controller_indices_attr = prim.GetAttribute("driverControllerIndices")
+    if driver_controller_indices_attr:
+        controller_indices: Vt.Vec2iArray = driver_controller_indices_attr.Get()
+        driver_controllers_attr = prim.GetAttribute("driverControllers")
+        driver_controllers: Vt.StringArray = driver_controllers_attr.Get()
+        for controller_index, driver_controller_input in zip(
+            controller_indices, driver_controllers, strict=True
+        ):
+            driver_controller = pose_interpolator.driver[controller_index[0]].driver_controller[
+                controller_index[1]
+            ]
+            try:
+                driver_controller.connect_from(driver_controller_input)
+            except Exception:
+                log.warning(
+                    "Couldn't connect %s from the source attribute specified in the data: %s",
+                    driver_controller,
+                    driver_controller_input,
+                )
+
     node.pose.clear()
     pose_index = 0
     for child_prim in Usd.PrimRange(prim):
@@ -557,6 +582,10 @@ def apply_pose_interpolator_pose_from_prim(
     prim: Usd.Prim, pose_interpolator: PoseInterpolatorNode, pose_index: int
 ) -> None:
     pose = pose_interpolator.pose[pose_index]
+
+    # The Pose Editor reads this string directly when a pose is selected. Leaving
+    # it uninitialized can crash Maya even though the node evaluates correctly.
+    pose.pose_name.set(prim.GetDisplayName() or prim.GetName())
 
     gaussian_falloff_attr = prim.GetAttribute("gaussianFalloff")
     gaussian_falloff: float = gaussian_falloff_attr.Get()
@@ -602,13 +631,41 @@ def apply_pose_interpolator_pose_from_prim(
         for index in range(num_drivers):
             pose.pose_translation[index].set((0, 0, 0))
 
+    controller_indices_attr = prim.GetAttribute("controllerIndices")
+    if controller_indices_attr:
+        controller_indices: Vt.Vec2iArray = controller_indices_attr.Get()
+        controller_names_attr = prim.GetAttribute("controllerNames")
+        controller_names: Vt.StringArray = controller_names_attr.Get()
+        controller_types_attr = prim.GetAttribute("controllerTypes")
+        controller_types: Vt.TokenArray = controller_types_attr.Get()
+        controller_values_attr = prim.GetAttribute("controllerValues")
+        controller_values: Vt.TokenArray = controller_values_attr.Get()
+        for controller_index, controller_name, controller_type, controller_value in zip(
+            controller_indices, controller_names, controller_types, controller_values, strict=True
+        ):
+            controller_attr = pose.pose_controller_data[
+                controller_index[0]
+            ].pose_controller_data_item[controller_index[1]]
+            controller_attr.pose_controller_data_item_name.set(controller_name)
+            controller_attr.pose_controller_data_item_type.set(
+                PoseInterpolatorPoseControllerDataItemType.from_usd_token(controller_type)
+            )
+            controller_attr.pose_controller_data_item_value.set(controller_value)
+
     outputs_attr = prim.GetAttribute("outputs")
     outputs: Vt.StringArray = outputs_attr.Get()
-    for output in outputs:
-        pose_output = pose_interpolator.output[pose_index]
+    output_attr = pose_interpolator.output[pose_index]
+    desired_connections = set(outputs)
+    current_connections = {str(attr) for attr in output_attr.get_outputs()}
+    for destination in current_connections - desired_connections:
+        output_attr.disconnect_to(destination)
+
+    for destination in desired_connections - current_connections:
         try:
-            pose_output.connect_to(output)
+            output_attr.connect_to(destination)
         except Exception:
             log.warning(
-                f"Couldn't connect {pose_output} to the output specified in the data: {output}"
+                "Couldn't connect %s to the destination specified in the data: %s",
+                output_attr,
+                destination,
             )

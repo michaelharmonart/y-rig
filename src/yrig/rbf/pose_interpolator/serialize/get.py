@@ -369,14 +369,12 @@ def _define_pose_interpolator_directory_tree(
     prim_names = [Tf.MakeValidIdentifier(name.rsplit("|", 1)[-1]) for name in names]
     if len(prim_names) != len(set(prim_names)):
         raise ValueError(f"Children of {path} have conflicting USD prim names.")
-    for name, prim_name, child in zip(names, prim_names, directory.children, strict=True):
+    for prim_name, child in zip(prim_names, directory.children, strict=True):
         child_path = path.AppendChild(prim_name)
         if isinstance(child, PoseInterpolatorDirectory):
             _define_pose_interpolator_directory_tree(layer, child_path, child)
         else:
-            child_prim = define_prim_from_pose_interpolator(layer, child_path, child)
-            if prim_name != name:
-                child_prim.SetInfo("displayName", name)
+            define_prim_from_pose_interpolator(layer, child_path, child)
     return prim
 
 
@@ -501,6 +499,10 @@ def define_prim_from_pose_interpolator_pose(
     pose_prim.typeName = "PoseInterpolatorPose"
 
     pose_attr = pose_interpolator.pose[pose_index]
+
+    name = pose_attr.pose_name.get()
+    if Sdf.Path(path).name != name:
+        pose_prim.SetInfo("displayName", name)
 
     is_enabled_attr = define_attr(pose_prim, "isEnabled", Sdf.ValueTypeNames.Bool)
     is_enabled_attr.default = pose_attr.is_enabled.get()
