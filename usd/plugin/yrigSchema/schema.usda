@@ -120,7 +120,7 @@ class PoseInterpolatorPose "PoseInterpolatorPose" (
         Entries must be unique and correspond elementwise to
         controllerItemNames, controllerItemTypes, and controllerItemValues."""
     )
-    uniform double[] controllerNames (
+    uniform string[] controllerNames (
         doc = """**Optional property**. 
         Flat array of all controllers names, corresponding to the indices in controllerItemIndices."""
     )
