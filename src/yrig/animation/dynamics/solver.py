@@ -3,9 +3,9 @@ from collections.abc import Sequence
 
 from maya.api.OpenMaya import MVector
 
-from .settings import DynamicsSettings
-from .particle import Particle
 from .constraint import DistanceConstraint
+from .particle import Particle
+from .settings import DynamicsSettings
 
 
 class DynamicsSolver:

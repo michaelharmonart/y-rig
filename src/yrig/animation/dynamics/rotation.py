@@ -6,7 +6,6 @@ from maya.api.OpenMaya import (
     MVector,
 )
 
-
 EPSILON = 1e-8
 
 

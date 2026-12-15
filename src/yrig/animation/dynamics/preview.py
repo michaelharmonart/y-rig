@@ -1,16 +1,13 @@
 from collections.abc import Sequence
 
-import maya.cmds as cmds
-
+from maya import cmds
 from maya.api.OpenMaya import MMatrix
 
-from yrig.transform.utils import create_transform
+from yrig.transform.constraint import matrix_constraint
 from yrig.transform.matrix import set_world_matrix
+from yrig.transform.utils import create_transform
 
 from .chain import DynamicChain
-
-from yrig.transform.constraint import matrix_constraint
-from yrig.name import get_short_name
 
 
 class DynamicsPreview:

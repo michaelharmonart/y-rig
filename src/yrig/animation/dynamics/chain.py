@@ -2,18 +2,18 @@ from collections.abc import Sequence
 
 from maya.api.OpenMaya import (
     MMatrix,
-    MVector,
     MTime,
+    MVector,
 )
 
 from yrig.transform.matrix import get_world_matrix
 
-from .settings import DynamicsSettings
-from .solver import DynamicsSolver
 from .rotation import (
     get_matrix_position,
     reconstruct_chain_matrices,
 )
+from .settings import DynamicsSettings
+from .solver import DynamicsSolver
 
 
 class DynamicChain:

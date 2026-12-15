@@ -26,7 +26,7 @@ class Particle:
 
     @property
     def pinned(self) -> bool:
-        return self.inverse_mass == 0.0
+        return self.inverse_mass <= 0.0
 
     @property
     def displacement(self) -> MVector:
