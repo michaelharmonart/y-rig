@@ -3,7 +3,12 @@ from pathlib import Path
 from maya import cmds
 
 from . import config
-from .models import FrameRange, PublishContext
+from .models import (
+    CharacterInfo,
+    FrameRange,
+    PublishContext,
+)
+from .naming import resolve_character_code
 from .utils import get_rig_namespaces
 
 
@@ -62,10 +67,56 @@ def get_export_directory(
     return config.EXPORT_DIRECTORY
 
 
-def get_available_rigs() -> list[str]:
+def get_available_rigs(
+    publish_context: PublishContext | None = None,
+) -> list[str]:
     """Returns valid rig asset names."""
+
+    if publish_context is not None:
+        if publish_context.characters:
+            return list(publish_context.characters)
+
     return config.AVAILABLE_RIGS
 
 
-def get_available_rig_namespaces() -> list[str]:
-    return get_rig_namespaces(get_available_rigs())
+def get_available_rig_namespaces(
+    publish_context: PublishContext | None = None,
+) -> list[str]:
+    return get_rig_namespaces(
+        get_available_rigs(publish_context)
+    )
+
+
+def get_character_info(
+    namespace: str,
+    publish_context: PublishContext | None = None,
+) -> CharacterInfo:
+    """Resolve character identity and character code."""
+
+    from yrig.ue.anim_export import resolve_rig_name
+
+    if not namespace:
+        raise ValueError("No rig namespace selected.")
+
+    rig = resolve_rig_name(
+        namespace=namespace,
+        rigs=get_available_rigs(publish_context),
+    )
+
+    supplied = (
+        publish_context.characters.get(rig)
+        if publish_context is not None
+        else None
+    )
+
+    return CharacterInfo(
+        name=rig,
+        character_code=resolve_character_code(
+            character=rig,
+            character_code=(
+                supplied.character_code
+                if supplied is not None
+                else None
+            ),
+        ),
+    )

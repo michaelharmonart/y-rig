@@ -1,7 +1,12 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from .models import AnimationSettings, FrameRange
+from .context import get_character_info
+from .models import (
+    AnimationSettings,
+    FrameRange,
+    PublishContext,
+)
 from .naming import (
     resolve_animation_name,
     resolve_base_name,
@@ -25,12 +30,29 @@ class ExportJob:
     export_model: bool
     shot_name: str
 
+    character: str
+    character_code: str
+    subshot: str | None = None
 
 def create_export_jobs(
     settings: AnimationSettings,
     shot_name: str,
     export_directory: Path,
+    publish_context: PublishContext | None = None,
 ) -> list[ExportJob]:
+
+    if not settings.namespace:
+        raise ValueError("No rig namespace selected.")
+
+    character = get_character_info(
+        namespace=settings.namespace,
+        publish_context=publish_context,
+    )
+
+    character_code = character.character_code
+
+    if character_code is None:
+        raise ValueError("No character code resolved.")
 
     base_name = resolve_base_name(
         shot_name=shot_name,
@@ -39,15 +61,18 @@ def create_export_jobs(
 
     jobs: list[ExportJob] = []
 
-    if not settings.namespace:
-        raise ValueError("No rig namespace selected.")
-
     def add_job(
-        name: str,
         frame_range: FrameRange,
+        suffix: str = "",
     ) -> None:
 
-        frame_range.validate()  
+        frame_range.validate()
+
+        name = resolve_animation_name(
+            base_name=base_name,
+            suffix=suffix,
+            character_code=character_code,
+        )
 
         jobs.append(
             ExportJob(
@@ -57,12 +82,14 @@ def create_export_jobs(
                 namespace=settings.namespace,
                 export_model=settings.export_model,
                 shot_name=shot_name,
+                character=character.name,
+                character_code=character_code,
+                subshot=suffix or None,
             )
         )
 
     if settings.export_full:
         add_job(
-            name=base_name,
             frame_range=settings.frame_range,
         )
 
@@ -70,22 +97,14 @@ def create_export_jobs(
         if not sequence.enabled:
             continue
 
-        suffix = validate_name(sequence.suffix)
-
-        name = resolve_animation_name(
-            base_name=base_name,
-            suffix=suffix,
-        )
-
         add_job(
-            name=name,
             frame_range=sequence.frame_range,
+            suffix=validate_name(sequence.suffix),
         )
 
     if not jobs:
         raise ValueError("No animations selected for export.")
 
-    # Case-insensitive to avoid collisions across platforms.
     names = [job.name.casefold() for job in jobs]
 
     if len(names) != len(set(names)):
@@ -98,17 +117,7 @@ def create_export_jobs(
 def export_animation(job: ExportJob) -> None:
     """Export an animation and its accompanying metadata."""
 
-    from yrig.ue.anim_export import (
-        publish_rig_animation,
-        resolve_rig_name,
-    )
-
-    from .context import get_available_rigs
-
-    rig = resolve_rig_name(
-        namespace=job.namespace,
-        rigs=get_available_rigs(),
-    )
+    from yrig.ue.anim_export import publish_rig_animation
 
     job.path.parent.mkdir(
         parents=True,
@@ -117,21 +126,21 @@ def export_animation(job: ExportJob) -> None:
 
     metadata = AnimationMetadata(
         name=job.name,
-        character=rig,
+        character=job.character,
+        character_code=job.character_code,
         namespace=job.namespace,
         shot=job.shot_name,
+        subshot=job.subshot,
         frame_range=job.frame_range,
         export_start=0,
         export_model=job.export_model,
     )
 
-    # Invalidate old metadata before republishing so a failed
-    # export cannot leave misleading metadata beside the FBX.
     get_metadata_path(job.path).unlink(missing_ok=True)
 
     publish_rig_animation(
         path=job.path,
-        rig=rig,
+        rig=job.character,
         namespace=job.namespace,
         frame_range=job.frame_range.as_tuple(),
         export_model=job.export_model,
@@ -155,12 +164,14 @@ def publish_animations(
     shot_name: str,
     export_directory: Path,
     overwrite: bool = False,
+    publish_context: PublishContext | None = None,
 ) -> list[Path]:
 
     jobs = create_export_jobs(
         settings=settings,
         shot_name=shot_name,
         export_directory=export_directory,
+        publish_context=publish_context,
     )
 
     if not overwrite:
@@ -180,7 +191,7 @@ def publish_animations(
                 + "\n".join(existing)
             )
 
-    exported_paths = []
+    exported_paths: list[Path] = []
 
     for job in jobs:
         export_animation(job)
