@@ -6,9 +6,13 @@ from dataclasses import fields, replace
 from functools import partial
 from typing import TYPE_CHECKING
 
-from maya import OpenMayaUI, cmds
+from maya import cmds
+from maya import OpenMayaUI
+
+
 from PySide6 import QtCore, QtWidgets
 from shiboken6 import wrapInstance
+
 
 from yrig.animation.dynamics import collider, manager
 from yrig.animation.dynamics.settings import DynamicsSettings
@@ -100,6 +104,8 @@ class SettingsEditor(QtWidgets.QWidget):
         super().__init__(parent)
         self._editors: dict[str, QtWidgets.QWidget | tuple] = {}
         self._settings = DynamicsSettings()
+        self._dirty: set[str] = set()
+        self._loading = False
         self._creating = False
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -125,6 +131,18 @@ class SettingsEditor(QtWidgets.QWidget):
                 editor = self._make_editor(key, value)
                 if editor is not None:
                     form.addRow(_LABELS.get(key, key.replace("_", " ").capitalize()), editor)
+                    widgets = self._editors[key]
+                    for widget in widgets if isinstance(widgets, tuple) else (widgets,):
+                        signal = (
+                            widget.toggled
+                            if isinstance(widget, QtWidgets.QCheckBox)
+                            else widget.valueChanged  # type:ignore
+                        )
+                        signal.connect(partial(self._mark_dirty, key))  # type:ignore
+                        widget.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)  # type:ignore
+                        widget.customContextMenuRequested.connect(  # type:ignore
+                            partial(self._field_menu, key, widget)
+                        )
             scroll = QtWidgets.QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QtWidgets.QFrame.NoFrame)  # type:ignore
@@ -164,29 +182,65 @@ class SettingsEditor(QtWidgets.QWidget):
         self._editors[key] = editor
         return editor
 
-    def load(self, settings: DynamicsSettings, *, creating: bool = False) -> None:
+    def _field_menu(self, key: str, widget: QtWidgets.QWidget, point: QtCore.QPoint) -> None:
+        if not self._creating and key in _CREATION_ONLY:
+            return
+        menu = QtWidgets.QMenu(widget)
+        action = menu.addAction("Apply displayed value to all selected systems")
+        execute = getattr(menu, "exec", None) or menu.exec_
+        if execute(widget.mapToGlobal(point)) == action:
+            self._mark_dirty(key)
+
+    def _mark_dirty(self, key: str, *_args: object) -> None:
+        if not self._loading:
+            self._dirty.add(key)
+            widgets = self._editors[key]
+            for widget in widgets if isinstance(widgets, tuple) else (widgets,):
+                widget.setStyleSheet("border: 1px solid #64a9a0;")
+                widget.setToolTip("Edited: this setting will be applied to all selected systems.")
+
+    def load(
+        self,
+        settings: DynamicsSettings,
+        *,
+        creating: bool = False,
+        others: tuple[DynamicsSettings, ...] = (),
+    ) -> None:
         self._settings = settings
         self._creating = creating
-        for key, editor in self._editors.items():
-            value = getattr(settings, key)
-            if isinstance(editor, tuple):
-                for box, component in zip(editor, value, strict=True):
-                    box.setValue(component)
-            elif isinstance(editor, QtWidgets.QCheckBox):
-                editor.setChecked(value)
-            else:
-                editor.setValue(value)  # type:ignore
-            if not isinstance(editor, tuple):
-                editor.setEnabled(creating or key not in _CREATION_ONLY)
-                if key in _CREATION_ONLY:
-                    editor.setToolTip(
-                        "Set at creation time; recreate the system to change channel ownership."
+        self._loading = True
+        self._dirty.clear()
+        try:
+            for key, editor in self._editors.items():
+                value = getattr(settings, key)
+                mixed = any(getattr(other, key) != value for other in others)
+                widgets = editor if isinstance(editor, tuple) else (editor,)
+                if isinstance(editor, tuple):
+                    for box, component in zip(editor, value, strict=True):
+                        box.setValue(component)
+                elif isinstance(editor, QtWidgets.QCheckBox):
+                    editor.setChecked(value)
+                else:
+                    editor.setValue(value)  # type:ignore
+                for widget in widgets:
+                    widget.setEnabled(creating or key not in _CREATION_ONLY)
+                    widget.setStyleSheet("border: 1px dashed #c49a60;" if mixed else "")
+                    widget.setToolTip(
+                        "Creation only; recreate to change channel ownership."
+                        if not creating and key in _CREATION_ONLY
+                        else "Mixed values: showing first selected system. Edit to apply to all."
+                        if mixed
+                        else ""
                     )
+        finally:
+            self._loading = False
 
-    def value(self) -> DynamicsSettings:
+    def changes(self, *, all_fields: bool = False) -> dict:
         changes = {}
         for key, editor in self._editors.items():
             if not self._creating and key in _CREATION_ONLY:
+                continue
+            if not all_fields and key not in self._dirty:
                 continue
             if isinstance(editor, tuple):
                 changes[key] = tuple(box.value() for box in editor)
@@ -194,7 +248,10 @@ class SettingsEditor(QtWidgets.QWidget):
                 changes[key] = editor.isChecked()
             else:
                 changes[key] = editor.value()  # type:ignore
-        return replace(self._settings, **changes)
+        return changes
+
+    def value(self) -> DynamicsSettings:
+        return replace(self._settings, **self.changes(all_fields=True))
 
 
 class DynamicsEditor(QtWidgets.QDialog):
@@ -253,7 +310,8 @@ class DynamicsEditor(QtWidgets.QDialog):
         layout = QtWidgets.QVBoxLayout(page)
         self.systems = QtWidgets.QListWidget()
         self.systems.setMaximumHeight(145)
-        self.systems.currentItemChanged.connect(self._system_changed)  # type:ignore
+        self.systems.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)  # type:ignore
+        self.systems.itemSelectionChanged.connect(self._system_changed)  # type:ignore
         layout.addWidget(self.systems)
         row = QtWidgets.QHBoxLayout()
         for text, callback in (
@@ -272,8 +330,21 @@ class DynamicsEditor(QtWidgets.QDialog):
         layout.addWidget(self.info)
         self.editor = SettingsEditor()
         layout.addWidget(self.editor, 1)
-        self.apply_button = _button("Apply & re-simulate", partial(self._run, self._apply))
-        layout.addWidget(self.apply_button)
+        self.apply_button = _button(
+            "Apply & re-simulate", partial(self._run, partial(self._apply, True))
+        )
+        buttons = QtWidgets.QHBoxLayout()
+        self.save_button = _button(
+            "Save settings only", partial(self._run, partial(self._apply, False))
+        )
+        buttons.addWidget(self.save_button)
+        buttons.addWidget(self.apply_button)
+        layout.addLayout(buttons)
+        layout.addWidget(
+            _button(
+                "Re-simulate selected (saved settings)", partial(self._run, self._simulate_selected)
+            )
+        )
         self.pages.addTab(page, "Dynamic systems")
 
     def _build_colliders(self) -> None:
@@ -339,40 +410,56 @@ class DynamicsEditor(QtWidgets.QDialog):
             raise ValueError("End frame must be at or after start frame.")
         return {"start": self.start.value(), "end": self.end.value()}
 
-    def refresh(self, selected: str | None = None) -> None:
-        wanted = selected or self._node
+    def _selected_nodes(self) -> list[str]:
+        return [item.text() for item in self.systems.selectedItems()]
+
+    def refresh(self, selected: str | list[str] | None = None) -> None:
+        wanted = set(
+            [selected]
+            if isinstance(selected, str)
+            else selected
+            if selected is not None
+            else self._selected_nodes()
+        )
         self.systems.blockSignals(True)
         self.systems.clear()
         for node in manager.get_dynamic_chains():
             self.systems.addItem(node)
-        items = self.systems.findItems(wanted or "", QtCore.Qt.MatchExactly)  # type:ignore
-        if items:
-            self.systems.setCurrentItem(items[0])
-        elif self.systems.count():
+        for index in range(self.systems.count()):
+            item = self.systems.item(index)
+            item.setSelected(item.text() in wanted)
+        if not self.systems.selectedItems() and self.systems.count():
             self.systems.setCurrentRow(0)
         self.systems.blockSignals(False)
-        self._system_changed(self.systems.currentItem(), None)
+        self._system_changed()
         self.colliders.clear()
         self.colliders.addItems(collider.get_colliders())
         self.status.setText(
             f"{self.systems.count()} dynamic systems · {self.colliders.count()} colliders"
         )
 
-    def _system_changed(self, current: QtWidgets.QListWidgetItem | None, _previous: object) -> None:
+    def _system_changed(self) -> None:
         self._creating = False
-        self._node = current.text() if current else None
+        nodes = self._selected_nodes()
+        self._node = nodes[0] if nodes else None
         self.name.setEnabled(False)
-        self.editor.setEnabled(bool(self._node))
-        self.apply_button.setEnabled(bool(self._node))
+        self.editor.setEnabled(bool(nodes))
+        self.apply_button.setEnabled(bool(nodes))
+        self.save_button.setEnabled(bool(nodes))
         self.apply_button.setText("Apply & re-simulate")
-        if self._node:
+        self.save_button.setText("Save settings only")
+        if nodes:
             try:
-                self.editor.load(manager.get_settings(self._node))
-                self.name.setText(self._node)
-                self.info.setText("Editing saved settings. Apply to update the simulation.")
+                settings = [manager.get_settings(node) for node in nodes]
+                self.editor.load(settings[0], others=tuple(settings[1:]))
+                self.name.setText(nodes[0] if len(nodes) == 1 else f"{len(nodes)} systems selected")
+                self.info.setText(
+                    "Ctrl/Shift to select multiple. Dashed amber = mixed values; green = edited. Only edited fields are saved. Changing selection discards unsaved edits."
+                )
             except Exception as exc:
                 self.info.setText(str(exc))
                 self.apply_button.setEnabled(False)
+                self.save_button.setEnabled(False)
         else:
             self.info.setText("Select controls in Maya, then choose New from selection.")
 
@@ -395,12 +482,14 @@ class DynamicsEditor(QtWidgets.QDialog):
         self.editor.load(DynamicsSettings(), creating=True)
         self.apply_button.setEnabled(True)
         self.apply_button.setText("Create & simulate")
+        self.save_button.setEnabled(True)
+        self.save_button.setText("Create without simulating")
         self.info.setText(
             f"Creating from {len(self._pending)} selected control(s). Check Motion and Advanced settings before creating."
         )
 
-    def _apply(self) -> None:
-        frame_range = self._range()
+    def _apply(self, simulate: bool = True) -> None:
+        frame_range = self._range() if simulate else {}
         settings = self.editor.value()
         if self._creating:
             name = self.name.text().strip()
@@ -441,14 +530,32 @@ class DynamicsEditor(QtWidgets.QDialog):
             node = manager.create_dynamic_chain(
                 transforms=self._pending, name=name, settings=settings, simulate=False
             )
-        elif self._node:
-            node = self._node
-            manager.set_settings(node, settings)
+            nodes = [node]
         else:
-            return
-        manager.resimulate(node, **frame_range)
-        self.refresh(node)
-        self.status.setText(f"Simulated {node}")
+            nodes = self._selected_nodes()
+            if not nodes:
+                return
+            changes = self.editor.changes()
+            updated = [(node, replace(manager.get_settings(node), **changes)) for node in nodes]
+            cmds.undoInfo(openChunk=True, chunkName="Save Dynamics Settings")
+            try:
+                for node, settings in updated:
+                    manager.set_settings(node, settings)
+            finally:
+                cmds.undoInfo(closeChunk=True)
+        if simulate:
+            manager.resimulate_all(nodes=nodes, **frame_range)
+        self.refresh(nodes)
+        self.status.setText(
+            f"{'Simulated' if simulate else 'Saved settings for'} {len(nodes)} system(s)."
+            + ("" if simulate else " Existing preview unchanged; re-simulate when ready.")
+        )
+
+    def _simulate_selected(self) -> None:
+        nodes = self._selected_nodes()
+        if nodes:
+            manager.resimulate_all(nodes=nodes, **self._range())
+            self.status.setText(f"Simulated {len(nodes)} system(s) using saved settings.")
 
     def _simulate_all(self) -> None:
         manager.resimulate_all(**self._range())  # type:ignore
@@ -458,22 +565,30 @@ class DynamicsEditor(QtWidgets.QDialog):
         nodes = manager.get_selected_dynamic_chains()
         if not nodes:
             raise ValueError("No registered system found in Maya selection.")
-        self.refresh(nodes[0])
+        self.refresh(nodes)
 
     def _select_controls(self) -> None:
-        if self._node:
-            cmds.select(manager._get_messages(self._node, "sources"), replace=True)  # type:ignore
+        sources = [
+            source
+            for node in self._selected_nodes()
+            for source in manager._get_messages(node, "sources")
+        ]
+        if sources:
+            cmds.select(list(dict.fromkeys(sources)), replace=True)  # type:ignore
 
     def _delete(self) -> None:
-        if not self._node:
-            return
+        nodes = self._selected_nodes()
         if (
-            QtWidgets.QMessageBox.question(
-                self, "Delete system", f"Delete {self._node} and restore its source controls?"
+            nodes
+            and QtWidgets.QMessageBox.question(
+                self,
+                "Delete systems",
+                f"Delete {len(nodes)} system(s) and restore their source controls?",
             )
             == QtWidgets.QMessageBox.Yes  # type:ignore
         ):
-            manager.delete_dynamic_chain(self._node)
+            for node in nodes:
+                manager.delete_dynamic_chain(node)
             self._node = None
             self.refresh()
 
