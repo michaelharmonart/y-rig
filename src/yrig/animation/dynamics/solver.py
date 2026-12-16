@@ -4,6 +4,10 @@ from collections.abc import Sequence
 from maya.api.OpenMaya import MVector
 
 from .collision import Collider, solve_collision
+from .collision_upgrade import (
+    solve_analytic_segment_collision,
+    solve_swept_particle_collision,
+)
 from .constraint import DistanceConstraint
 from .particle import Particle
 from .settings import DynamicsSettings
@@ -49,6 +53,24 @@ class DynamicsSolver:
         self._previous_targets = [MVector(position) for position in positions]
 
         self._previous_delta_time = None
+
+    def _solve_swept_collisions(self) -> None:
+
+        settings = self.settings
+
+        if not (settings.collision_enabled and settings.collision_swept_enabled):
+            return
+
+        radius = settings.collision_radius + settings.collision_margin
+
+        for particle in self.particles:
+            for collider in self.colliders:
+                solve_swept_particle_collision(
+                    particle=particle,
+                    collider=collider,
+                    radius=radius,
+                    friction=settings.collision_friction,
+                )
 
     @property
     def positions(self) -> list[MVector]:
@@ -104,30 +126,52 @@ class DynamicsSolver:
 
     def _solve_constraints(self) -> None:
 
-        iterations = max(1, self.settings.iterations)
+        settings = self.settings
 
-        # Distribute friction across constraint iterations.
+        iterations = max(1, settings.iterations)
+
         friction = max(
             0.0,
-            min(1.0, self.settings.collision_friction),
+            min(1.0, settings.collision_friction),
         )
 
         iteration_friction = 1.0 - (1.0 - friction) ** (1.0 / iterations)
 
+        radius = settings.collision_radius + settings.collision_margin
+
         for _ in range(iterations):
-            if self.settings.preserve_length:
+            # Preserve segment lengths.
+            if settings.preserve_length:
                 for constraint in self.constraints:
                     constraint.solve()
 
-            if self.settings.collision_enabled:
-                for particle in self.particles:
+            if not settings.collision_enabled:
+                continue
+
+            # Resolve entire segment collisions.
+            if settings.collision_analytic_segments:
+                for particle_a, particle_b in zip(
+                    self.particles[:-1],
+                    self.particles[1:],
+                    strict=True,
+                ):
                     for collider in self.colliders:
-                        solve_collision(
-                            particle=particle,
+                        solve_analytic_segment_collision(
+                            particle_a=particle_a,
+                            particle_b=particle_b,
                             collider=collider,
-                            radius=self.settings.collision_radius,
-                            friction=iteration_friction,
+                            radius=radius,
                         )
+
+            # Resolve individual particle collisions.
+            for particle in self.particles:
+                for collider in self.colliders:
+                    solve_collision(
+                        particle=particle,
+                        collider=collider,
+                        radius=radius,
+                        friction=iteration_friction,
+                    )
 
     def set_colliders(
         self,
@@ -179,6 +223,14 @@ class DynamicsSolver:
                     retention=retention,
                     time_ratio=time_ratio,
                 )
+
+            # NEW: Check the path traveled during integration.
+            self._solve_swept_collisions()
+
+            # Existing positional constraints.
+            self._solve_constraints()
+
+            self._previous_delta_time = sub_delta
 
             self._solve_constraints()
 

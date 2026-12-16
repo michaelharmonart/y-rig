@@ -3,10 +3,14 @@
 from .chain import DynamicChain
 from .collider import (
     create_collider,
+    create_mesh_collider,
     delete_collider,
+    delete_mesh_collider,
     get_colliders,
+    get_mesh_colliders,
     rebuild_collider_displays,
     sample_colliders,
+    sample_mesh_collider,
 )
 from .collision import (
     CapsuleCollider,
@@ -33,6 +37,7 @@ from .manager import (
     update_selected_settings,
     update_settings,
 )
+from .mesh_collision import MeshCollider
 from .particle import Particle
 from .preview import DynamicsPreview
 from .rotation import reconstruct_chain_matrices
@@ -47,6 +52,7 @@ __all__ = [
     "DynamicsPreview",
     "DynamicsSettings",
     "DynamicsSolver",
+    "MeshCollider",
     "Particle",
     "PlaneCollider",
     "SphereCollider",
@@ -54,13 +60,16 @@ __all__ = [
     "connect_chain",
     "create_collider",
     "create_dynamic_chain",
+    "create_mesh_collider",
     "delete_all_dynamic_chains",
     "delete_collider",
     "delete_dynamic_chain",
+    "delete_mesh_collider",
     "delete_selected_dynamic_chains",
     "disconnect_chain",
     "get_colliders",
     "get_dynamic_chains",
+    "get_mesh_colliders",
     "get_selected_dynamic_chains",
     "get_settings",
     "rebuild_collider_displays",
@@ -70,6 +79,7 @@ __all__ = [
     "resimulate_all",
     "resimulate_selected",
     "sample_colliders",
+    "sample_mesh_collider",
     "set_settings",
     "update_all_settings",
     "update_selected_settings",

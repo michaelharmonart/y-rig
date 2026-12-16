@@ -48,6 +48,10 @@ class DynamicsSettings:
     tip_length: float = 5.0
     tip_axis: tuple[float, float, float] = (0.0, -1.0, 0.0)
 
+    collision_analytic_segments: bool = True
+    collision_swept_enabled: bool = True
+    collision_margin: float = 0.1
+
     @property
     def gravity(self) -> MVector:
         """Return the gravity acceleration in cm/s²."""

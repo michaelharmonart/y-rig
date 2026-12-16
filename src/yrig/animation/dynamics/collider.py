@@ -15,9 +15,150 @@ from .collision import (
     PlaneCollider,
     SphereCollider,
 )
+from .mesh_collision import MeshCollider
 
 COLLIDER_TAG = "yrigDynamicCollider"
 COLLIDER_TYPES = ("sphere", "capsule", "plane")
+MESH_COLLIDER_TAG = "yrigDynamicMeshCollider"
+
+
+def create_mesh_collider(
+    mesh: str,
+    name: str | None = None,
+    offset: float = 0.0,
+) -> str:
+    """Register existing geometry as a collision surface."""
+
+    if offset < 0.0:
+        raise ValueError("Collision offset cannot be negative.")
+
+    if not cmds.objExists(mesh):
+        raise ValueError(f"Mesh does not exist: {mesh}")
+
+    if cmds.nodeType(mesh) != "mesh":
+        shapes = (
+            cmds.listRelatives(
+                mesh,
+                shapes=True,
+                noIntermediate=True,
+                type="mesh",
+                fullPath=True,
+            )
+            or []
+        )
+
+        if len(shapes) != 1:
+            raise ValueError(f"Expected one mesh shape under {mesh}.")
+
+        mesh = shapes[0]
+
+    if cmds.getAttr(f"{mesh}.intermediateObject"):
+        raise ValueError("Cannot use an intermediate mesh.")
+
+    for existing in get_mesh_colliders():
+        connections = (
+            cmds.listConnections(
+                f"{existing}.collisionMesh",
+                source=True,
+                destination=False,
+            )
+            or []
+        )
+
+        for connected_mesh in connections:
+            if cmds.ls(connected_mesh, long=True) == cmds.ls(mesh, long=True):
+                return existing
+
+    used_name = name or get_short_name(mesh)
+
+    node = cmds.createNode(
+        "network",
+        name=f"{used_name}_meshCollider_META",
+    )
+
+    cmds.addAttr(
+        node,
+        longName=MESH_COLLIDER_TAG,
+        attributeType="bool",
+        defaultValue=True,
+    )
+
+    cmds.addAttr(
+        node,
+        longName="collisionMesh",
+        attributeType="message",
+    )
+
+    cmds.addAttr(
+        node,
+        longName="collisionEnabled",
+        attributeType="bool",
+        defaultValue=True,
+        keyable=True,
+    )
+
+    cmds.addAttr(
+        node,
+        longName="collisionOffset",
+        attributeType="double",
+        defaultValue=offset,
+        minValue=0.0,
+        keyable=True,
+    )
+
+    cmds.connectAttr(
+        f"{mesh}.message",
+        f"{node}.collisionMesh",
+    )
+
+    return node
+
+
+def get_mesh_colliders() -> list[str]:
+    """Find registered mesh colliders in the scene."""
+
+    return [
+        node
+        for node in cmds.ls(type="network") or []
+        if cmds.attributeQuery(
+            MESH_COLLIDER_TAG,
+            node=node,
+            exists=True,
+        )
+        and cmds.getAttr(f"{node}.{MESH_COLLIDER_TAG}")
+    ]
+
+
+def sample_mesh_collider(node: str) -> MeshCollider:
+    """Sample the evaluated mesh for the current frame."""
+
+    meshes = (
+        cmds.listConnections(
+            f"{node}.collisionMesh",
+            source=True,
+            destination=False,
+        )
+        or []
+    )
+
+    if not meshes:
+        raise RuntimeError(f"No collision mesh connected to {node}.")
+
+    mesh = cmds.ls(meshes[0], long=True)[0]
+
+    return MeshCollider(
+        mesh=mesh,
+        offset=cmds.getAttr(f"{node}.collisionOffset"),
+    )
+
+
+def delete_mesh_collider(node: str) -> None:
+    """Unregister a mesh without deleting its geometry."""
+
+    if node not in get_mesh_colliders():
+        raise ValueError(f"Not a registered mesh collider: {node}")
+
+    cmds.delete(node)
 
 
 def create_collider(
@@ -160,14 +301,31 @@ def sample_collider(node: str) -> Collider:
 def sample_colliders(
     nodes: list[str] | None = None,
 ) -> list[Collider]:
+    """Sample all enabled primitive and mesh colliders."""
 
-    nodes = get_colliders() if nodes is None else nodes
+    mesh_nodes = get_mesh_colliders()
 
-    return [
-        sample_collider(node)
-        for node in nodes
-        if cmds.objExists(node) and cmds.getAttr(f"{node}.collisionEnabled")
-    ]
+    if nodes is None:
+        nodes = [
+            *get_colliders(),
+            *mesh_nodes,
+        ]
+
+    result: list[Collider] = []
+
+    for node in nodes:
+        if not cmds.objExists(node):
+            continue
+
+        if not cmds.getAttr(f"{node}.collisionEnabled"):
+            continue
+
+        if node in mesh_nodes:
+            result.append(sample_mesh_collider(node))
+        else:
+            result.append(sample_collider(node))
+
+    return result
 
 
 def delete_collider(node: str) -> None:
