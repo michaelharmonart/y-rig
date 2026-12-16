@@ -25,9 +25,12 @@ class AnimationMetadata:
     export_model: bool = False
     schema_version: int = SCHEMA_VERSION
 
+    character_code: str | None = None
+    subshot: str | None = None
+    instance: str | None = None
+
     @property
     def duration_frames(self) -> int:
-        """Return the inclusive number of animation frames."""
         return self.frame_range.end - self.frame_range.start + 1
 
 
