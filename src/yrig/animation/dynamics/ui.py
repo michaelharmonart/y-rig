@@ -6,13 +6,9 @@ from dataclasses import fields, replace
 from functools import partial
 from typing import TYPE_CHECKING
 
-from maya import cmds
-from maya import OpenMayaUI
-
-
+from maya import OpenMayaUI, cmds
 from PySide6 import QtCore, QtWidgets
 from shiboken6 import wrapInstance
-
 
 from yrig.animation.dynamics import collider, manager
 from yrig.animation.dynamics.settings import DynamicsSettings
