@@ -40,6 +40,14 @@ class DynamicsSettings:
     collision_radius: float = 0.5
     collision_friction: float = 0.2
 
+    # Output channels
+    simulate_translate: bool = False
+    simulate_rotate: bool = True
+
+    # Virtual tip for single-control dynamics
+    tip_length: float = 5.0
+    tip_axis: tuple[float, float, float] = (0.0, -1.0, 0.0)
+
     @property
     def gravity(self) -> MVector:
         """Return the gravity acceleration in cm/s²."""

@@ -148,7 +148,7 @@ def register_chain(
 
     cmds.setAttr(f"{node}.{DYNAMICS_TAG}", True)  # type:ignore
 
-    for attribute in ("settings", "restRotations"):
+    for attribute in ("settings", "restRotations", "restTranslations"):
         cmds.addAttr(
             node,
             longName=attribute,
@@ -160,6 +160,14 @@ def register_chain(
     cmds.setAttr(
         f"{node}.restRotations",
         dumps_json(rotations),
+        type="string",
+    )
+
+    translations = [cmds.getAttr(f"{source}.translate")[0] for source in sources]
+
+    cmds.setAttr(
+        f"{node}.restTranslations",
+        dumps_json(translations),
         type="string",
     )
 
@@ -222,36 +230,67 @@ def disconnect_chain(node: str) -> None:
             f"{source}.rotate",
             *rotation,  # type:ignore
         )
+    if cmds.attributeQuery(
+        "restTranslations",
+        node=node,
+        exists=True,
+    ):
+        translations = loads_json(
+            cmds.getAttr(f"{node}.restTranslations"),
+            type=list[tuple[float, float, float]],
+        )
+
+        for source, translation in zip(
+            sources,
+            translations,
+            strict=True,
+        ):
+            cmds.setAttr(
+                f"{source}.translate",
+                *translation,  # type:ignore
+            )
 
 
 def connect_chain(node: str) -> None:
-    """Connect the simulation output to the original chain."""
+    """Connect simulation outputs to their source transforms."""
 
     sources = _get_messages(node, "sources")
     outputs = _get_messages(node, "outputs")
 
+    settings = get_settings(node)
+
     if _get_messages(node, "constraints"):
         raise RuntimeError(f"Chain is already connected: {node}")
 
-    constraints = []
+    constraints: list[str] = []
 
     for source, output in zip(
         sources,
         outputs,
         strict=True,
     ):
-        constraint = cmds.orientConstraint(  # type:ignore
-            output,
-            source,
-            maintainOffset=False,
-        )[0]
+        if settings.simulate_translate:
+            constraints.extend(
+                cmds.pointConstraint(  # type:ignore
+                    output,
+                    source,
+                    maintainOffset=False,
+                )
+            )
 
-        constraints.append(constraint)
+        if settings.simulate_rotate:
+            constraints.extend(
+                cmds.orientConstraint(  # type:ignore
+                    output,
+                    source,
+                    maintainOffset=False,
+                )
+            )
 
     _connect_messages(
         node,
         "constraints",
-        constraints,  # type:ignore
+        constraints,
     )
 
 
@@ -265,7 +304,7 @@ def _resimulate(
     sources = _get_messages(node, "sources")
     outputs = _get_messages(node, "outputs")
 
-    if len(sources) < 2 or len(sources) != len(outputs):
+    if not sources or len(sources) != len(outputs):
         raise RuntimeError(f"Invalid dynamic chain: {node}")
 
     settings = get_settings(node)

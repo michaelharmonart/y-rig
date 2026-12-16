@@ -10,8 +10,10 @@ from yrig.transform.matrix import get_world_matrix
 
 from .collider import sample_colliders
 from .rotation import (
+    create_virtual_tip_matrix,
     get_matrix_position,
     reconstruct_chain_matrices,
+    set_matrix_position,
 )
 from .settings import DynamicsSettings
 from .solver import DynamicsSolver
@@ -30,6 +32,26 @@ class DynamicChain:
         self.solver: DynamicsSolver | None = None
 
     @property
+    def is_single_control(self) -> bool:
+        return len(self.transforms) == 1
+
+    def sample_simulation_matrices(self) -> list[MMatrix]:
+        """Sample source matrices, adding a virtual tip if needed."""
+
+        matrices = self.sample_matrices()
+
+        if self.is_single_control:
+            matrices.append(
+                create_virtual_tip_matrix(
+                    matrix=matrices[0],
+                    length=self.settings.tip_length,
+                    axis=self.settings.tip_axis,
+                )
+            )
+
+        return matrices
+
+    @property
     def delta_time(self) -> float:
 
         return MTime(
@@ -43,7 +65,7 @@ class DynamicChain:
 
     def sample_positions(self) -> list[MVector]:
 
-        return [get_matrix_position(matrix) for matrix in self.sample_matrices()]
+        return [get_matrix_position(matrix) for matrix in self.sample_simulation_matrices()]
 
     def initialize(self) -> None:
 
@@ -83,7 +105,7 @@ class DynamicChain:
         if self.solver is None:
             raise RuntimeError("Dynamic chain has not been initialized.")
 
-        animated_matrices = self.sample_matrices()
+        animated_matrices = self.sample_simulation_matrices()
 
         animated_positions = [get_matrix_position(matrix) for matrix in animated_matrices]
 
@@ -94,8 +116,45 @@ class DynamicChain:
             targets=animated_positions,
         )
 
-        return reconstruct_chain_matrices(
+        simulated_positions = self.solver.positions
+
+        matrices = reconstruct_chain_matrices(
             animated_matrices=animated_matrices,
-            simulated_positions=self.solver.positions,
+            simulated_positions=simulated_positions,
             strength=self.settings.strength,
         )
+
+        result: list[MMatrix] = []
+
+        for index, matrix in enumerate(matrices):
+            animated_matrix = animated_matrices[index]
+
+            if not self.settings.simulate_rotate:
+                matrix = set_matrix_position(
+                    animated_matrix,
+                    get_matrix_position(matrix),
+                )
+
+                # Translation-only output uses the particle's
+                # position directly.
+                position = (
+                    animated_positions[index]
+                    + (simulated_positions[index] - animated_positions[index])
+                    * self.settings.strength
+                )
+
+                matrix = set_matrix_position(
+                    matrix,
+                    position,
+                )
+
+            if self.is_single_control and not self.settings.simulate_translate:
+                matrix = set_matrix_position(
+                    matrix,
+                    animated_positions[index],
+                )
+
+            result.append(matrix)
+
+        # Never output the virtual tip to the actual rig.
+        return result[: len(self.transforms)]

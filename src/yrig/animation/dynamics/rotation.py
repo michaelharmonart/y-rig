@@ -113,3 +113,33 @@ def reconstruct_chain_matrices(
             position += animated_direction.rotateBy(swing)
 
     return result
+
+
+def create_virtual_tip_matrix(
+    matrix: MMatrix,
+    length: float,
+    axis: tuple[float, float, float],
+) -> MMatrix:
+    """Create a virtual endpoint along a transform's local axis."""
+
+    direction = MVector(*axis)
+
+    if direction.length() < EPSILON:
+        raise ValueError("Virtual tip axis cannot be zero.")
+
+    if length <= EPSILON:
+        raise ValueError("Virtual tip length must be positive.")
+
+    direction.normalize()
+
+    # Transform the local direction into world space.
+    direction = direction * matrix
+
+    if direction.length() < EPSILON:
+        raise ValueError("Invalid virtual tip direction.")
+
+    direction.normalize()
+
+    position = get_matrix_position(matrix) + direction * length
+
+    return set_matrix_position(matrix, position)
