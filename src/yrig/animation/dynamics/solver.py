@@ -3,9 +3,11 @@ from collections.abc import Sequence
 
 from maya.api.OpenMaya import MVector
 
+from .collision import Collider, solve_collision
 from .constraint import DistanceConstraint
 from .particle import Particle
 from .settings import DynamicsSettings
+from .wind import WindForce
 
 
 class DynamicsSolver:
@@ -18,8 +20,15 @@ class DynamicsSolver:
         if len(positions) < 2:
             raise ValueError("Dynamics requires at least two particles.")
 
+        # Initialize settings FIRST.
         self.settings = settings or DynamicsSettings()
 
+        # Initialize wind and collision.
+        self.wind = WindForce(self.settings)
+        self.colliders: list[Collider] = []
+        self.time = 0.0
+
+        # Initialize particles.
         self.particles = [
             Particle.create(
                 position=position,
@@ -28,6 +37,7 @@ class DynamicsSolver:
             for index, position in enumerate(positions)
         ]
 
+        # Initialize constraints.
         self.constraints = [
             DistanceConstraint.create(
                 self.particles[index],
@@ -58,6 +68,7 @@ class DynamicsSolver:
         self._previous_targets = [MVector(position) for position in positions]
 
         self._previous_delta_time = None
+        self.time = 0.0
 
     def _validate_targets(
         self,
@@ -74,7 +85,6 @@ class DynamicsSolver:
 
         gravity = self.settings.gravity
 
-        # Map normalized stiffness to spring frequency.
         frequency = self.settings.stiffness * 5.0
         spring_constant = (2.0 * math.pi * frequency) ** 2
 
@@ -85,16 +95,46 @@ class DynamicsSolver:
 
             spring_force = (target - particle.position) * spring_constant
 
-            particle.acceleration = gravity + spring_force
+            wind_force = self.wind.sample(
+                position=particle.position,
+                time=self.time,
+            )
+
+            particle.acceleration = gravity + spring_force + wind_force
 
     def _solve_constraints(self) -> None:
 
-        if not self.settings.preserve_length:
-            return
+        iterations = max(1, self.settings.iterations)
 
-        for _ in range(self.settings.iterations):
-            for constraint in self.constraints:
-                constraint.solve()
+        # Distribute friction across constraint iterations.
+        friction = max(
+            0.0,
+            min(1.0, self.settings.collision_friction),
+        )
+
+        iteration_friction = 1.0 - (1.0 - friction) ** (1.0 / iterations)
+
+        for _ in range(iterations):
+            if self.settings.preserve_length:
+                for constraint in self.constraints:
+                    constraint.solve()
+
+            if self.settings.collision_enabled:
+                for particle in self.particles:
+                    for collider in self.colliders:
+                        solve_collision(
+                            particle=particle,
+                            collider=collider,
+                            radius=self.settings.collision_radius,
+                            friction=iteration_friction,
+                        )
+
+    def set_colliders(
+        self,
+        colliders: Sequence[Collider],
+    ) -> None:
+
+        self.colliders = list(colliders)
 
     def step(
         self,
@@ -115,6 +155,9 @@ class DynamicsSolver:
         self.particles[0].inverse_mass = 0.0 if self.settings.pin_root else 1.0
 
         for index in range(substeps):
+            self.time += sub_delta
+
+            # Rest of the existing substep code...
             weight = (index + 1) / substeps
 
             sub_targets = [

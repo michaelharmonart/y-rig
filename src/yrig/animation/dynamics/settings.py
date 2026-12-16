@@ -20,6 +20,26 @@ class DynamicsSettings:
     preserve_length: bool = True
     pin_root: bool = True
 
+    # Wind
+    wind_enabled: bool = False
+    wind_strength: float = 0.0
+    wind_direction: tuple[float, float, float] = (1.0, 0.0, 0.0)
+
+    wind_turbulence: float = 0.3
+    wind_frequency: float = 1.0
+    wind_seed: int = 0
+
+    # Random wind noise
+    wind_noise_strength: float = 0.0
+    wind_noise_frequency: float = 1.5
+    wind_noise_scale: float = 0.05
+    wind_noise_octaves: int = 3
+
+    # Collision
+    collision_enabled: bool = True
+    collision_radius: float = 0.5
+    collision_friction: float = 0.2
+
     @property
     def gravity(self) -> MVector:
         """Return the gravity acceleration in cm/s²."""

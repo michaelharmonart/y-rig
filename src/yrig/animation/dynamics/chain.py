@@ -8,6 +8,7 @@ from maya.api.OpenMaya import (
 
 from yrig.transform.matrix import get_world_matrix
 
+from .collider import sample_colliders
 from .rotation import (
     get_matrix_position,
     reconstruct_chain_matrices,
@@ -67,6 +68,8 @@ class DynamicChain:
         if self.solver is None:
             raise RuntimeError("Dynamic chain has not been initialized.")
 
+        self.solver.set_colliders(sample_colliders() if self.settings.collision_enabled else [])
+
         return self.solver.step(
             delta_time=(self.delta_time if delta_time is None else delta_time),
             targets=self.sample_positions(),
@@ -83,6 +86,8 @@ class DynamicChain:
         animated_matrices = self.sample_matrices()
 
         animated_positions = [get_matrix_position(matrix) for matrix in animated_matrices]
+
+        self.solver.set_colliders(sample_colliders() if self.settings.collision_enabled else [])
 
         self.solver.step(
             delta_time=(self.delta_time if delta_time is None else delta_time),
