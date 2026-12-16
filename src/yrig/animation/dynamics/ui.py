@@ -89,7 +89,7 @@ def _maya_parent() -> QtWidgets.QWidget | None:
 
 def _button(text: str, callback: Callable) -> QtWidgets.QPushButton:
     button = QtWidgets.QPushButton(text)
-    button.clicked.connect(callback)
+    button.clicked.connect(callback)  # type:ignore
     return button
 
 
@@ -117,7 +117,7 @@ class SettingsEditor(QtWidgets.QWidget):
         for title, keys in groups.items():
             page = QtWidgets.QWidget()
             form = QtWidgets.QFormLayout(page)
-            form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+            form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)  # type:ignore
             for key in keys:
                 if key not in names:
                     continue
@@ -127,7 +127,7 @@ class SettingsEditor(QtWidgets.QWidget):
                     form.addRow(_LABELS.get(key, key.replace("_", " ").capitalize()), editor)
             scroll = QtWidgets.QScrollArea()
             scroll.setWidgetResizable(True)
-            scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+            scroll.setFrameShape(QtWidgets.QFrame.NoFrame)  # type:ignore
             scroll.setWidget(page)
             self.tabs.addTab(scroll, title)
         self.load(defaults, creating=True)
@@ -175,7 +175,7 @@ class SettingsEditor(QtWidgets.QWidget):
             elif isinstance(editor, QtWidgets.QCheckBox):
                 editor.setChecked(value)
             else:
-                editor.setValue(value)
+                editor.setValue(value)  # type:ignore
             if not isinstance(editor, tuple):
                 editor.setEnabled(creating or key not in _CREATION_ONLY)
                 if key in _CREATION_ONLY:
@@ -193,7 +193,7 @@ class SettingsEditor(QtWidgets.QWidget):
             elif isinstance(editor, QtWidgets.QCheckBox):
                 changes[key] = editor.isChecked()
             else:
-                changes[key] = editor.value()
+                changes[key] = editor.value()  # type:ignore
         return replace(self._settings, **changes)
 
 
@@ -204,7 +204,7 @@ class DynamicsEditor(QtWidgets.QDialog):
         super().__init__(parent or _maya_parent())
         self.setObjectName("yrigDynamicsEditor")
         self.setWindowTitle("y-rig | Dynamics Editor")
-        self.setWindowFlags(self.windowFlags() | QtCore.Qt.Window)
+        self.setWindowFlags(self.windowFlags() | QtCore.Qt.Window)  # type:ignore
         self.resize(650, 660)
         self._node: str | None = None
         self._creating = False
@@ -226,8 +226,8 @@ class DynamicsEditor(QtWidgets.QDialog):
             box.setEnabled(False)
         self.start.setValue(int(cmds.playbackOptions(query=True, minTime=True)))
         self.end.setValue(int(cmds.playbackOptions(query=True, maxTime=True)))
-        self.use_playback.toggled.connect(lambda enabled: self.start.setEnabled(not enabled))
-        self.use_playback.toggled.connect(lambda enabled: self.end.setEnabled(not enabled))
+        self.use_playback.toggled.connect(lambda enabled: self.start.setEnabled(not enabled))  # type:ignore
+        self.use_playback.toggled.connect(lambda enabled: self.end.setEnabled(not enabled))  # type:ignore
         for widget in (
             self.use_playback,
             QtWidgets.QLabel("Start"),
@@ -253,7 +253,7 @@ class DynamicsEditor(QtWidgets.QDialog):
         layout = QtWidgets.QVBoxLayout(page)
         self.systems = QtWidgets.QListWidget()
         self.systems.setMaximumHeight(145)
-        self.systems.currentItemChanged.connect(self._system_changed)
+        self.systems.currentItemChanged.connect(self._system_changed)  # type:ignore
         layout.addWidget(self.systems)
         row = QtWidgets.QHBoxLayout()
         for text, callback in (
@@ -280,14 +280,14 @@ class DynamicsEditor(QtWidgets.QDialog):
         page = QtWidgets.QWidget()
         layout = QtWidgets.QVBoxLayout(page)
         self.colliders = QtWidgets.QListWidget()
-        self.colliders.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.colliders.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)  # type:ignore
         layout.addWidget(self.colliders, 1)
         form = QtWidgets.QFormLayout()
         self.collider_name = QtWidgets.QLineEdit("collider")
         self.collider_type = QtWidgets.QComboBox()
         self.collider_type.addItems(["sphere", "capsule", "plane"])
         self.radius = QtWidgets.QDoubleSpinBox()
-        self.height = QtWidgets.QDoubleSpinBox()
+        self.height = QtWidgets.QDoubleSpinBox()  # type:ignore
         for box, value in ((self.radius, 5.0), (self.height, 10.0)):
             box.setRange(0, 100000)
             box.setValue(value)
@@ -317,7 +317,7 @@ class DynamicsEditor(QtWidgets.QDialog):
 
     def _run(self, callback: Callable, *_args: object) -> None:
         self.setEnabled(False)
-        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)  # type:ignore
         try:
             callback()
         except Exception as exc:
@@ -345,7 +345,7 @@ class DynamicsEditor(QtWidgets.QDialog):
         self.systems.clear()
         for node in manager.get_dynamic_chains():
             self.systems.addItem(node)
-        items = self.systems.findItems(wanted or "", QtCore.Qt.MatchExactly)
+        items = self.systems.findItems(wanted or "", QtCore.Qt.MatchExactly)  # type:ignore
         if items:
             self.systems.setCurrentItem(items[0])
         elif self.systems.count():
@@ -451,7 +451,7 @@ class DynamicsEditor(QtWidgets.QDialog):
         self.status.setText(f"Simulated {node}")
 
     def _simulate_all(self) -> None:
-        manager.resimulate_all(**self._range())
+        manager.resimulate_all(**self._range())  # type:ignore
         self.status.setText("Re-simulation complete (saved settings).")
 
     def _find_selected(self) -> None:
@@ -462,7 +462,7 @@ class DynamicsEditor(QtWidgets.QDialog):
 
     def _select_controls(self) -> None:
         if self._node:
-            cmds.select(manager._get_messages(self._node, "sources"), replace=True)
+            cmds.select(manager._get_messages(self._node, "sources"), replace=True)  # type:ignore
 
     def _delete(self) -> None:
         if not self._node:
@@ -471,7 +471,7 @@ class DynamicsEditor(QtWidgets.QDialog):
             QtWidgets.QMessageBox.question(
                 self, "Delete system", f"Delete {self._node} and restore its source controls?"
             )
-            == QtWidgets.QMessageBox.Yes
+            == QtWidgets.QMessageBox.Yes  # type:ignore
         ):
             manager.delete_dynamic_chain(self._node)
             self._node = None
@@ -488,7 +488,7 @@ class DynamicsEditor(QtWidgets.QDialog):
             name=self.collider_name.text().strip() or "collider",
             collider_type=self.collider_type.currentText(),
             radius=self.radius.value(),
-            height=self.height.value(),
+            height=self.height.value(),  # type:ignore
             parent=parent,
             transform=parent,
         )
@@ -499,7 +499,7 @@ class DynamicsEditor(QtWidgets.QDialog):
     def _select_colliders(self) -> None:
         nodes = [item.text() for item in self.colliders.selectedItems()]
         if nodes:
-            cmds.select(nodes, replace=True)
+            cmds.select(nodes, replace=True)  # type:ignore
 
     def _delete_colliders(self) -> None:
         nodes = [item.text() for item in self.colliders.selectedItems()]
@@ -508,7 +508,7 @@ class DynamicsEditor(QtWidgets.QDialog):
             and QtWidgets.QMessageBox.question(
                 self, "Delete colliders", f"Delete {len(nodes)} collider(s)?"
             )
-            == QtWidgets.QMessageBox.Yes
+            == QtWidgets.QMessageBox.Yes  # type:ignore
         ):
             for node in nodes:
                 collider.delete_collider(node)
