@@ -32,6 +32,7 @@ class ModuleInfo:
     cog_joint: str
     hip: Control
     cog: Control
+    zipper_space_hook: str | None
 
 
 class Spine:
@@ -391,6 +392,10 @@ class Spine:
                 # Build individual zipper chains
                 # -----------------------------------
 
+                zipper_space_hook = create_transform(
+                    f"{self.part}_{self.side}_zipper_hook", parent=self.guts
+                )
+
                 for zipper in self.zipper_guides:
                     side = str(get_side(zipper.name))
 
@@ -403,6 +408,7 @@ class Spine:
                         jnt_parent=self.cog_joint,
                         guts=self.guts,
                         lower_control_space=[
+                            zipper_space_hook,
                             self.cog.transform,
                             self.hip.transform,
                             self.control_space[0],
@@ -465,6 +471,8 @@ class Spine:
                             joint,
                             maintainOffset=True,
                         )
+            else:
+                zipper_space_hook = None
 
         # -----------------------------------
         # Spine switch
@@ -492,6 +500,7 @@ class Spine:
             cog_joint=self.cog_joint,
             hip=self.hip,
             cog=self.cog,
+            zipper_space_hook=zipper_space_hook,
         )
 
         return spine_info
