@@ -111,6 +111,13 @@ class AnimationPublisherUI(QtWidgets.QDialog):
         self.timeline_button = QtWidgets.QPushButton("From Timeline")
 
         self.pipeline_button = QtWidgets.QPushButton("From Pipeline")
+        self.pipeline_button.setToolTip(
+            "Use the production animation range without handles or preroll."
+        )
+
+        self.pipeline_button.setEnabled(
+            self.publish_context is not None
+        )
 
         layout.addWidget(QtWidgets.QLabel("Start"), 0, 0)
         layout.addWidget(QtWidgets.QLabel("End"), 0, 1)
@@ -432,12 +439,17 @@ class AnimationPublisherUI(QtWidgets.QDialog):
 
         settings = load_settings()
 
+        default_range = context.get_default_frame_range(
+            self.publish_context
+        )
+
         if settings is None:
             settings = AnimationSettings(
-                frame_range=context.get_default_frame_range(
-                    self.publish_context
-                )
+                frame_range=default_range,
             )
+
+        elif self.publish_context is not None:
+            settings.frame_range = default_range
 
         self._set_frame_range(settings.frame_range)
 
