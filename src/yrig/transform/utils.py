@@ -511,3 +511,23 @@ def rotation_blend(
     qte.input_quat.connect_from(qslerp.output_quat)
     qte.input_rotate_order.connect_from(f"{tfrom01}.rotateOrder")
     qte.output_rotate.connect_to(f"{tform02}.rotate")
+
+
+def get_flat_y_aim_rotation(source: str, target: str) -> float:
+    """
+    Returns Y-axis rotation (degrees) from source → target,
+    ignoring Y height (XZ plane only).
+    """
+
+    p1 = get_position(transform=source)
+    p2 = get_position(transform=target)
+
+    # Flatten Y
+    dx = p2.x - p1.x
+    dz = p2.z - p1.z
+
+    # Angle in radians
+    angle = math.atan2(dx, dz)
+
+    # Convert to degrees
+    return math.degrees(angle)

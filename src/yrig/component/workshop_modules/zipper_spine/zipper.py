@@ -20,6 +20,7 @@ from yrig.control import Control, create_control, set_override_color
 from yrig.joint import create_joint
 from yrig.skin.split.tag import tag_for_weight_split
 from yrig.spline.matrix_spline.build import matrix_spline_from_transforms
+from yrig.transform import create_transform
 
 from .utils import get_closest_curve_matrix
 
@@ -107,7 +108,12 @@ def build_zipper_sub_controls(
     spacing_multiplier: float = 1.5,
     start_percent: float = 1.0,
     lower_count_override: int | None = None,
+    sub_vis_attr: str | None = None,
 ) -> list[Control]:
+
+    sub_parent = create_transform(f"sub_{parent}", parent=parent, transform=parent)
+    if sub_vis_attr:
+        cmds.connectAttr(sub_vis_attr, f"{sub_parent}.visibility")
 
     if not sub_spine:
         return []
@@ -180,7 +186,7 @@ def build_zipper_sub_controls(
 
                 ctrl = create_control(
                     name=f"zipper_sub_{control_index:02d}_{side}",
-                    parent=parent,
+                    parent=sub_parent,
                     transform=MMatrix(matrix),
                     size=size,
                     control_shape="sphere",
@@ -202,7 +208,7 @@ def build_zipper_sub_controls(
 
         ctrl = create_control(
             name=f"zipper_sub_{control_index:02d}_{side}",
-            parent=parent,
+            parent=sub_parent,
             transform=MMatrix(matrix),
             size=size,
             control_shape="sphere",
@@ -334,6 +340,19 @@ def build_zipper(
 
     control_index = 1
 
+    if not cmds.attributeQuery(
+        "sub_zipper_vis",
+        node=parent,
+        exists=True,
+    ):
+        cmds.addAttr(
+            parent,
+            longName="sub_zipper_vis",
+            attributeType="bool",
+            defaultValue=False,
+        )
+    sub_vis_attr = f"{parent}.sub_zipper_vis"
+
     # Lower zipper controls
     if lower_control_count > 0:
         end_percent = get_closest_curve_percent(
@@ -361,6 +380,7 @@ def build_zipper(
                 size=size,
                 control_shape="sphere",
             )
+            cmds.addAttr(ctrl.transform, longName="sub_zipper_vis", proxy=sub_vis_attr)
             """if side == "R":
                 cmds.setAttr(f"{ctrl.offset}.scaleX", -1)  # type:ignore"""
             set_override_color(
@@ -391,6 +411,7 @@ def build_zipper(
             size=size,
             control_shape="sphere",
         )
+        cmds.addAttr(ctrl.transform, longName="sub_zipper_vis", proxy=sub_vis_attr)
         """if side == "R":
             cmds.setAttr(f"{ctrl.offset}.scaleX", -1)  # type:ignore"""
         set_override_color(
@@ -417,6 +438,7 @@ def build_zipper(
         spacing_multiplier=sub_spacing_multiplier,
         start_percent=start_percent,
         color=color_sub,
+        sub_vis_attr=sub_vis_attr,
     )
 
     joints = build_zipper_spline(
