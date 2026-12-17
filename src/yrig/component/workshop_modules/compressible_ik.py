@@ -220,7 +220,7 @@ class CompressableIK:
             switch_joints=switch_joints,
         )
 
-        cmds.setAttr(fkik_switch_attr, 0)
+        cmds.setAttr(fkik_switch_attr, 0)  # type:ignore
 
         bind_par = self.joint_parent
         for i, guide in enumerate(self.guides):
