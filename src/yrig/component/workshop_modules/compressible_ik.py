@@ -207,6 +207,7 @@ class CompressableIK:
             default_stretch=0.5,
             default_compress=0.5,
             down_axis="X",
+            scale_reference=self.parent,
         )
 
         fkik_switch_attr = fkik_switch(

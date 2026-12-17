@@ -414,6 +414,7 @@ def build_stretchy_single_chain_ik(
     stretch_attr: str = "stretch",
     compress_attr: str = "compress",
     down_axis: Axis = "X",
+    scale_reference: str | None = None,
 ) -> str:
     """
     Build stretch and compression for a single-segment IK chain.
@@ -550,7 +551,7 @@ def build_stretchy_single_chain_ik(
         return f"{node}.outColorR"
 
     # -------------------------------------------------
-    # Measure distance
+    # Measure scale-independent distance
     # -------------------------------------------------
 
     distance = cmds.createNode(
@@ -558,15 +559,31 @@ def build_stretchy_single_chain_ik(
         name=f"{name}_distance_DB",
     )
 
-    cmds.connectAttr(
-        f"{root_reference}.worldMatrix[0]",
-        f"{distance}.inMatrix1",
-    )
+    for index, transform in enumerate((root_reference, ik_control), start=1):
+        matrix_plug = f"{transform}.worldMatrix[0]"
 
-    cmds.connectAttr(
-        f"{ik_control}.worldMatrix[0]",
-        f"{distance}.inMatrix2",
-    )
+        if scale_reference is not None:
+            matrix = cmds.createNode(
+                "multMatrix",
+                name=f"{name}_distance_{index}_MM",
+            )
+
+            cmds.connectAttr(
+                matrix_plug,
+                f"{matrix}.matrixIn[0]",
+            )
+
+            cmds.connectAttr(
+                f"{scale_reference}.worldInverseMatrix[0]",
+                f"{matrix}.matrixIn[1]",
+            )
+
+            matrix_plug = f"{matrix}.matrixSum"
+
+        cmds.connectAttr(
+            matrix_plug,
+            f"{distance}.inMatrix{index}",
+        )
 
     raw_ratio = md(
         "raw_ratio",
