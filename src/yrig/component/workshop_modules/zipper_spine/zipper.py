@@ -1,4 +1,3 @@
-from yrig.transform import create_transform
 from dataclasses import dataclass
 from itertools import pairwise
 from math import ceil
@@ -21,6 +20,7 @@ from yrig.control import Control, create_control, set_override_color
 from yrig.joint import create_joint
 from yrig.skin.split.tag import tag_for_weight_split
 from yrig.spline.matrix_spline.build import matrix_spline_from_transforms
+from yrig.transform import create_transform
 
 from .utils import get_closest_curve_matrix
 
