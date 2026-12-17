@@ -52,12 +52,12 @@ def resolve_animation_name(
     character_code: str | None = None,
     instance: str | None = None,
 ) -> str:
-    """Generate a unique, readable animation name."""
-
     parts = [validate_name(base_name)]
 
     if character_code:
-        parts.append(validate_name(character_code).upper())
+        parts.append(
+            validate_name(character_code).upper()
+        )
 
     if instance:
         parts.append(f"i{validate_name(instance)}")

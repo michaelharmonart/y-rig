@@ -2,7 +2,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .context import get_character_info
+from .context import (
+    get_character_info,
+    get_character_instance,
+)
 from .models import (
     AnimationSettings,
     FrameRange,
@@ -34,6 +37,7 @@ class ExportJob:
     character: str
     character_code: str
     subshot: str | None = None
+    instance: str | None = None
 
 def create_animation_metadata(
     job: ExportJob,
@@ -47,6 +51,7 @@ def create_animation_metadata(
         namespace=job.namespace,
         shot=job.shot_name,
         subshot=job.subshot,
+        instance=job.instance,
         frame_range=job.frame_range,
         export_start=0,
         export_model=job.export_model,
@@ -71,6 +76,11 @@ def create_export_jobs(
 
     if character_code is None:
         raise ValueError("No character code resolved.")
+    
+    instance = get_character_instance(
+        namespace=settings.namespace,
+        character=character.name,
+    )
 
     base_name = resolve_base_name(
         shot_name=shot_name,
@@ -90,6 +100,7 @@ def create_export_jobs(
             base_name=base_name,
             suffix=suffix,
             character_code=character_code,
+            instance=instance,
         )
 
         jobs.append(
@@ -103,6 +114,7 @@ def create_export_jobs(
                 character=character.name,
                 character_code=character_code,
                 subshot=suffix or None,
+                instance=instance,
             )
         )
 

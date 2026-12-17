@@ -335,6 +335,7 @@ class AnimationPublisherUI(QtWidgets.QDialog):
         base_name = None
         character_code = None
         error_message = None
+        
 
         try:
             base_name = resolve_base_name(
@@ -351,10 +352,16 @@ class AnimationPublisherUI(QtWidgets.QDialog):
 
             if character_code is None:
                 raise ValueError("No character code resolved.")
+            
+            instance = context.get_character_instance(
+                namespace=settings.namespace,
+                character=character.name,
+            )
 
             full_name = resolve_animation_name(
                 base_name=base_name,
                 character_code=character_code,
+                instance=instance,
             )
 
             self.full_preview.setText(f"{full_name}.fbx")
@@ -379,6 +386,7 @@ class AnimationPublisherUI(QtWidgets.QDialog):
                     base_name=base_name,
                     suffix=sequence.suffix,
                     character_code=character_code,
+                    instance=instance,
                 )
 
                 widget.set_preview(f"{name}.fbx")

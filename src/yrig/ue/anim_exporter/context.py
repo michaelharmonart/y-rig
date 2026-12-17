@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 from maya import cmds
 
@@ -120,3 +121,45 @@ def get_character_info(
             ),
         ),
     )
+
+def get_character_instance(
+    namespace: str,
+    character: str,
+) -> str | None:
+    """Resolve a rig instance identifier from its namespace."""
+
+    namespace = namespace.strip(":")
+    character = character.strip()
+
+    if namespace.casefold() == character.casefold():
+        return None
+
+    # Standard Maya numbered namespaces:
+    # thiago1, thiago2, guard1, etc.
+    match = re.fullmatch(
+        rf"{re.escape(character)}_?(\d+)",
+        namespace,
+        flags=re.IGNORECASE,
+    )
+
+    if match is not None:
+        return f"{int(match.group(1)):02d}"
+
+    # Support custom and nested namespaces.
+    instance = namespace
+
+    if instance.casefold().startswith(character.casefold()):
+        instance = instance[len(character):]
+
+    instance = re.sub(
+        r"[^A-Za-z0-9_-]",
+        "_",
+        instance,
+    ).strip("_-")
+
+    if not instance:
+        raise ValueError(
+            f"Cannot resolve rig instance: {namespace!r}"
+        )
+
+    return instance.lower()
