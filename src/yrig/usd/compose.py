@@ -4,6 +4,17 @@ from pathlib import Path
 from pxr import Sdf, Usd
 
 
+def create_export_stage(layer_paths: Iterable[Path] | None = None) -> Usd.Stage:
+    """Author into a fresh output layer, optionally over composed base data."""
+    if layer_paths is None:
+        return Usd.Stage.CreateInMemory()
+    stage = compose_layers(layer_paths)
+    output = Sdf.Layer.CreateAnonymous("export.usd")
+    stage.GetRootLayer().subLayerPaths.insert(0, output.identifier)
+    stage.SetEditTarget(output)
+    return stage
+
+
 def compose_layers(
     layer_paths: Path | Iterable[Path], prim_paths: Iterable[str | Sdf.Path] | None = None
 ) -> Usd.Stage:

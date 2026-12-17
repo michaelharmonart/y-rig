@@ -7,10 +7,10 @@ from pxr import Sdf
 from yrig.io import confirm_overwrite
 from yrig.maya_api.node import PoseInterpolatorNode
 from yrig.usd import compose_layers
-from yrig.usd.diff import generate_delta_layer
+from yrig.usd.compose import create_export_stage
 
 from .apply import import_pose_interpolator_directory_contents_from_prim
-from .get import get_pose_interpolators_layer_data
+from .get import define_prim_from_pose_interpolator_directory
 
 log = logging.getLogger(__name__)
 
@@ -31,13 +31,16 @@ def export_pose_interpolator_layer(
     Returns False if overwrite confirmation is declined.
     """
 
-    pose_interpolators_data = get_pose_interpolators_layer_data(directories, pose_interpolators)
-    to_export = pose_interpolators_data
-    if base_layer_paths is not None:
-        base_stage = compose_layers(base_layer_paths)
-        base_layer = base_stage.Flatten()
-        over_data = generate_delta_layer(base_layer, pose_interpolators_data)
-        to_export = over_data
+    stage = create_export_stage(base_layer_paths)
+    root = define_prim_from_pose_interpolator_directory(
+        stage,
+        "/pose_interpolators",
+        directories=directories,
+        pose_interpolators=pose_interpolators,
+    )
+    to_export = stage.GetEditTarget().GetLayer()
+    if stage.GetDefaultPrim() != root:
+        to_export.defaultPrim = root.GetName()
     if to_export.empty:
         log.info(
             f"No poseInterpolator changes to export. No file written to {filepath}",

@@ -4,13 +4,13 @@ import logging
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 
-from pxr import Gf, Sdf, Tf, Vt
+from pxr import Gf, Sdf, Tf, Usd, Vt
 
 from yrig.maya_api.enum import PoseInterpolatorPoseControllerDataItemType
 from yrig.maya_api.node import PoseInterpolatorManagerNode, PoseInterpolatorNode
 from yrig.rbf.pose_interpolator.core import resolve_pose_interpolator_node
 from yrig.transform import get_transform
-from yrig.usd.attribute import define_attr
+from yrig.usd.author import deactivate_missing_children, define_prim, set_attr, set_metadata
 
 from .data import (
     PoseInterpolatorControllerDataItem,
@@ -115,21 +115,6 @@ def get_pose_interpolator_data(
     )
 
 
-def get_pose_interpolators_layer_data(
-    directories: Iterable[str] | None = None,
-    pose_interpolators: Iterable[str] | None = None,
-) -> Sdf.Layer:
-    layer = Sdf.Layer.CreateAnonymous()
-    root = define_prim_from_pose_interpolator_directory(
-        layer,
-        Sdf.Path("/pose_interpolators"),
-        directories=directories,
-        pose_interpolators=pose_interpolators,
-    )
-    layer.defaultPrim = root.name
-    return layer
-
-
 @dataclass(eq=False)
 class PoseInterpolatorDirectory:
     name: str
@@ -232,20 +217,18 @@ def collect_pose_interpolator_directory(
 
 
 def _define_pose_interpolator_directory_prim(
-    layer: Sdf.Layer, path: Sdf.Path, name: str
-) -> Sdf.PrimSpec:
-    prim = Sdf.CreatePrimInLayer(layer, path)
-    prim.specifier = Sdf.SpecifierDef
-    prim.typeName = "Scope"
+    stage: Usd.Stage, path: Sdf.Path, name: str
+) -> Usd.Prim:
+    prim = define_prim(stage, path, "Scope")
     if path.name != name:
-        prim.SetInfo("displayName", name)
+        set_metadata(prim, "displayName", name)
     return prim
 
 
 def _define_pose_interpolator_directory_tree(
-    layer: Sdf.Layer, path: Sdf.Path, directory: PoseInterpolatorDirectory
-) -> Sdf.PrimSpec:
-    prim = _define_pose_interpolator_directory_prim(layer, path, directory.name)
+    stage: Usd.Stage, path: Sdf.Path, directory: PoseInterpolatorDirectory
+) -> Usd.Prim:
+    prim = _define_pose_interpolator_directory_prim(stage, path, directory.name)
     names = [
         child.name
         if isinstance(child, PoseInterpolatorDirectory)
@@ -258,9 +241,10 @@ def _define_pose_interpolator_directory_tree(
     for prim_name, child in zip(prim_names, directory.children, strict=True):
         child_path = path.AppendChild(prim_name)
         if isinstance(child, PoseInterpolatorDirectory):
-            _define_pose_interpolator_directory_tree(layer, child_path, child)
+            _define_pose_interpolator_directory_tree(stage, child_path, child)
         else:
-            define_prim_from_pose_interpolator(layer, child_path, child)
+            define_prim_from_pose_interpolator(stage, child_path, child)
+    deactivate_missing_children(prim, prim_names)
     return prim
 
 
@@ -270,53 +254,63 @@ def _get_pose_interpolator_export_name(pose_interpolator: PoseInterpolatorNode) 
 
 
 def define_prim_from_pose_interpolator_directory(
-    layer: Sdf.Layer,
+    stage: Usd.Stage,
     path: Sdf.Path | str,
     *,
     directories: Iterable[str] | None = None,
     pose_interpolators: Iterable[str] | None = None,
-) -> Sdf.PrimSpec:
+) -> Usd.Prim:
     """Write all or selected manager contents, retaining ancestor directories."""
     manager = PoseInterpolatorManagerNode.from_existing("poseInterpolatorManager")
     directory = collect_pose_interpolator_directory(
         manager, directories=directories, pose_interpolators=pose_interpolators
     )
     path = Sdf.Path(path)
-    return _define_pose_interpolator_directory_tree(layer, path, replace(directory, name=path.name))
+    return _define_pose_interpolator_directory_tree(stage, path, replace(directory, name=path.name))
 
 
 def define_prim_from_pose_interpolator(
-    layer: Sdf.Layer, path: Sdf.Path | str, pose_interpolator: PoseInterpolatorNode
-) -> Sdf.PrimSpec:
-    pose_interpolator_prim = Sdf.CreatePrimInLayer(layer, path)
-    pose_interpolator_prim.specifier = Sdf.SpecifierDef
-    pose_interpolator_prim.typeName = "PoseInterpolator"
+    stage: Usd.Stage, path: Sdf.Path | str, pose_interpolator: PoseInterpolatorNode
+) -> Usd.Prim:
+    pose_interpolator_prim = define_prim(stage, path, "PoseInterpolator")
 
-    negative_weights_attr = define_attr(
-        pose_interpolator_prim, "allowNegativeWeights", Sdf.ValueTypeNames.Bool
+    set_attr(
+        pose_interpolator_prim,
+        "allowNegativeWeights",
+        Sdf.ValueTypeNames.Bool,
+        pose_interpolator.allow_negative_weights.get(),
     )
-    negative_weights_attr.default = pose_interpolator.allow_negative_weights.get()
-    enable_rotation_attr = define_attr(
-        pose_interpolator_prim, "enableRotation", Sdf.ValueTypeNames.Bool
+    set_attr(
+        pose_interpolator_prim,
+        "enableRotation",
+        Sdf.ValueTypeNames.Bool,
+        pose_interpolator.enable_rotation.get(),
     )
-    enable_rotation_attr.default = pose_interpolator.enable_rotation.get()
-    enable_translation_attr = define_attr(
-        pose_interpolator_prim, "enableTranslation", Sdf.ValueTypeNames.Bool
+    set_attr(
+        pose_interpolator_prim,
+        "enableTranslation",
+        Sdf.ValueTypeNames.Bool,
+        pose_interpolator.enable_translation.get(),
     )
-    enable_translation_attr.default = pose_interpolator.enable_translation.get()
 
-    interpolation_attr = define_attr(
-        pose_interpolator_prim, "interpolation", Sdf.ValueTypeNames.Token
+    set_attr(
+        pose_interpolator_prim,
+        "interpolation",
+        Sdf.ValueTypeNames.Token,
+        pose_interpolator.interpolation.get().usd_token,
     )
-    interpolation_attr.default = pose_interpolator.interpolation.get().usd_token
-    output_smoothing_attr = define_attr(
-        pose_interpolator_prim, "outputSmoothing", Sdf.ValueTypeNames.Float
+    set_attr(
+        pose_interpolator_prim,
+        "outputSmoothing",
+        Sdf.ValueTypeNames.Float,
+        pose_interpolator.output_smoothing.get(),
     )
-    output_smoothing_attr.default = pose_interpolator.output_smoothing.get()
-    regularization_attr = define_attr(
-        pose_interpolator_prim, "regularization", Sdf.ValueTypeNames.Double
+    set_attr(
+        pose_interpolator_prim,
+        "regularization",
+        Sdf.ValueTypeNames.Double,
+        pose_interpolator.regularization.get(),
     )
-    regularization_attr.default = pose_interpolator.regularization.get()
 
     drivers = []
     driver_euler_twists = []
@@ -344,26 +338,27 @@ def define_prim_from_pose_interpolator(
             controller_indices.append((driver_index, controller_index))
             controllers.append(str(controller_input))
 
-    drivers_attr = define_attr(pose_interpolator_prim, "drivers", Sdf.ValueTypeNames.StringArray)
-    drivers_attr.default = drivers
-    driver_euler_twists_attr = define_attr(
-        pose_interpolator_prim, "driverEulerTwists", Sdf.ValueTypeNames.BoolArray
+    set_attr(pose_interpolator_prim, "drivers", Sdf.ValueTypeNames.StringArray, drivers)
+    set_attr(
+        pose_interpolator_prim,
+        "driverEulerTwists",
+        Sdf.ValueTypeNames.BoolArray,
+        driver_euler_twists,
     )
-    driver_euler_twists_attr.default = driver_euler_twists
-    driver_twist_axes_attr = define_attr(
-        pose_interpolator_prim, "driverTwistAxes", Sdf.ValueTypeNames.TokenArray
+    set_attr(
+        pose_interpolator_prim, "driverTwistAxes", Sdf.ValueTypeNames.TokenArray, driver_twist_axes
     )
-    driver_twist_axes_attr.default = driver_twist_axes
 
     if controller_indices:
-        controller_indices_attr = define_attr(
-            pose_interpolator_prim, "driverControllerIndices", Sdf.ValueTypeNames.Int2Array
+        set_attr(
+            pose_interpolator_prim,
+            "driverControllerIndices",
+            Sdf.ValueTypeNames.Int2Array,
+            controller_indices,
         )
-        controller_indices_attr.default = controller_indices
-        controllers_attr = define_attr(
-            pose_interpolator_prim, "driverControllers", Sdf.ValueTypeNames.StringArray
+        set_attr(
+            pose_interpolator_prim, "driverControllers", Sdf.ValueTypeNames.StringArray, controllers
         )
-        controllers_attr.default = controllers
 
     pose_names = [pose.pose_name.get() for pose in pose_interpolator.pose]
     normalized_pose_names = [Tf.MakeValidIdentifier(pose_name) for pose_name in pose_names]
@@ -371,42 +366,38 @@ def define_prim_from_pose_interpolator(
         raise RuntimeError("Pose names must be unique when converted to prim names.")
     pose_paths = [Sdf.Path(path).AppendChild(pose_name) for pose_name in normalized_pose_names]
     for pose_index, pose_path in zip(pose_interpolator.pose.get_indices(), pose_paths, strict=True):
-        define_prim_from_pose_interpolator_pose(layer, pose_path, pose_interpolator, pose_index)
+        define_prim_from_pose_interpolator_pose(stage, pose_path, pose_interpolator, pose_index)
+    deactivate_missing_children(pose_interpolator_prim, [path.name for path in pose_paths])
     return pose_interpolator_prim
 
 
 def define_prim_from_pose_interpolator_pose(
-    layer: Sdf.Layer,
+    stage: Usd.Stage,
     path: Sdf.Path,
     pose_interpolator: PoseInterpolatorNode,
     pose_index: int,
-) -> Sdf.PrimSpec:
-    pose_prim = Sdf.CreatePrimInLayer(layer, path)
-    pose_prim.specifier = Sdf.SpecifierDef
-    pose_prim.typeName = "PoseInterpolatorPose"
+) -> Usd.Prim:
+    pose_prim = define_prim(stage, path, "PoseInterpolatorPose")
 
     pose_attr = pose_interpolator.pose[pose_index]
 
     name = pose_attr.pose_name.get()
     if Sdf.Path(path).name != name:
-        pose_prim.SetInfo("displayName", name)
+        set_metadata(pose_prim, "displayName", name)
 
-    is_enabled_attr = define_attr(pose_prim, "isEnabled", Sdf.ValueTypeNames.Bool)
-    is_enabled_attr.default = pose_attr.is_enabled.get()
-    is_independent_attr = define_attr(pose_prim, "isIndependent", Sdf.ValueTypeNames.Bool)
-    is_independent_attr.default = pose_attr.is_independent.get()
-    pose_type_attr = define_attr(pose_prim, "poseType", Sdf.ValueTypeNames.Token)
-    pose_type_attr.default = pose_attr.pose_type.get().usd_token
-    gaussian_falloff_attr = define_attr(pose_prim, "gaussianFalloff", Sdf.ValueTypeNames.Float)
-    gaussian_falloff_attr.default = pose_attr.pose_falloff.get()
+    set_attr(pose_prim, "isEnabled", Sdf.ValueTypeNames.Bool, pose_attr.is_enabled.get())
+    set_attr(pose_prim, "isIndependent", Sdf.ValueTypeNames.Bool, pose_attr.is_independent.get())
+    set_attr(pose_prim, "poseType", Sdf.ValueTypeNames.Token, pose_attr.pose_type.get().usd_token)
+    set_attr(pose_prim, "gaussianFalloff", Sdf.ValueTypeNames.Float, pose_attr.pose_falloff.get())
 
     if pose_interpolator.enable_rotation.get():
-        rotation_falloff_attr = define_attr(
-            pose_prim, "poseRotationFalloff", Sdf.ValueTypeNames.Float
+        set_attr(
+            pose_prim,
+            "poseRotationFalloff",
+            Sdf.ValueTypeNames.Float,
+            pose_attr.pose_rotation_falloff.get(),
         )
-        rotation_falloff_attr.default = pose_attr.pose_rotation_falloff.get()
 
-        pose_rotations_attr = define_attr(pose_prim, "poseRotations", Sdf.ValueTypeNames.QuatdArray)
         pose_rotations = Vt.QuatdArray(
             [
                 Gf.Quatd(q[3], q[0], q[1], q[2])
@@ -414,16 +405,15 @@ def define_prim_from_pose_interpolator_pose(
                 for q in (pose_rotation.get(),)
             ]
         )
-        pose_rotations_attr.default = pose_rotations
+        set_attr(pose_prim, "poseRotations", Sdf.ValueTypeNames.QuatdArray, pose_rotations)
     if pose_interpolator.enable_translation.get():
-        translation_falloff_attr = define_attr(
-            pose_prim, "poseTranslationFalloff", Sdf.ValueTypeNames.Float
+        set_attr(
+            pose_prim,
+            "poseTranslationFalloff",
+            Sdf.ValueTypeNames.Float,
+            pose_attr.pose_translation_falloff.get(),
         )
-        translation_falloff_attr.default = pose_attr.pose_translation_falloff.get()
 
-        pose_translations_attr = define_attr(
-            pose_prim, "poseTranslations", Sdf.ValueTypeNames.Point3dArray
-        )
         pose_translations = Vt.Vec3dArray(
             [
                 Gf.Vec3d(v[0], v[1], v[2])
@@ -431,7 +421,7 @@ def define_prim_from_pose_interpolator_pose(
                 for v in (pose_translation.get(),)
             ]
         )
-        pose_translations_attr.default = pose_translations
+        set_attr(pose_prim, "poseTranslations", Sdf.ValueTypeNames.Point3dArray, pose_translations)
 
     controller_indices = []
     controller_names = []
@@ -455,25 +445,12 @@ def define_prim_from_pose_interpolator_pose(
             controller_values.append(float(controller_value))
 
     if controller_indices:
-        controller_indices_attr = define_attr(
-            pose_prim, "controllerIndices", Sdf.ValueTypeNames.Int2Array
-        )
-        controller_indices_attr.default = controller_indices
-        controller_names_attr = define_attr(
-            pose_prim, "controllerNames", Sdf.ValueTypeNames.StringArray
-        )
-        controller_names_attr.default = controller_names
-        controller_types_attr = define_attr(
-            pose_prim, "controllerTypes", Sdf.ValueTypeNames.TokenArray
-        )
-        controller_types_attr.default = controller_types
-        controller_values_attr = define_attr(
-            pose_prim, "controllerValues", Sdf.ValueTypeNames.DoubleArray
-        )
-        controller_values_attr.default = controller_values
+        set_attr(pose_prim, "controllerIndices", Sdf.ValueTypeNames.Int2Array, controller_indices)
+        set_attr(pose_prim, "controllerNames", Sdf.ValueTypeNames.StringArray, controller_names)
+        set_attr(pose_prim, "controllerTypes", Sdf.ValueTypeNames.TokenArray, controller_types)
+        set_attr(pose_prim, "controllerValues", Sdf.ValueTypeNames.DoubleArray, controller_values)
 
     pose_output = pose_interpolator.output[pose_index]
     outputs = pose_output.get_outputs()
-    outputs_attr = define_attr(pose_prim, "outputs", Sdf.ValueTypeNames.StringArray)
-    outputs_attr.default = [str(out) for out in outputs]
+    set_attr(pose_prim, "outputs", Sdf.ValueTypeNames.StringArray, [str(out) for out in outputs])
     return pose_prim

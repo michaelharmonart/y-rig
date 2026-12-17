@@ -3,14 +3,14 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from maya import cmds
-from pxr import Sdf, Usd
+from pxr import Sdf, Tf, Usd
 
 from yrig.deformer.serialize.apply import apply_deformer_weights_from_prim
-from yrig.deformer.serialize.get import get_deformer_weights_data
+from yrig.deformer.serialize.get import define_deformer_weights_prim_from_deformer
 from yrig.io import confirm_overwrite
 from yrig.maya_api.node import WeightGeometryFilterNode
 from yrig.usd import compose_layers
-from yrig.usd.diff import generate_delta_layer
+from yrig.usd.compose import create_export_stage
 
 log = logging.getLogger(__name__)
 
@@ -23,13 +23,10 @@ def export_deformer_weights_layer(
     force: bool = False,
 ) -> bool:
 
-    deformer_weights_data = get_deformer_weights_data(deformer)
-    to_export = deformer_weights_data
-    if base_layer_paths is not None:
-        base_stage = compose_layers(base_layer_paths)
-        base_layer = base_stage.Flatten()
-        over_data = generate_delta_layer(base_layer, deformer_weights_data)
-        to_export = over_data
+    stage = create_export_stage(base_layer_paths)
+    deformer_path = Sdf.Path.absoluteRootPath.AppendChild(Tf.MakeValidIdentifier(str(deformer)))
+    define_deformer_weights_prim_from_deformer(stage, deformer_path, deformer)
+    to_export = stage.GetEditTarget().GetLayer()
     if not confirm_overwrite(filepath, force):
         return False
     to_export.Export(str(filepath), args={"format": "usda"})
