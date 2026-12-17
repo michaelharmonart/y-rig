@@ -192,14 +192,14 @@ def load_export_skel(
 def report_skeleton_warning(message: str) -> None:
     cmds.warning(message)
 
-    if not cmds.about(batch=True):
+    """if not cmds.about(batch=True):
         cmds.confirmDialog(
             title="Export Skeleton Warning",
             message=message,
             button=["OK"],
             defaultButton="OK",
             icon="warning",
-        )
+        )"""
 
 
 def constrain_export_skel(

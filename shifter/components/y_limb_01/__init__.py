@@ -56,6 +56,9 @@ class Component(component.Main):
 
         self.normal = self.getNormalFromPos(self.guide.apos)
         self.binormal = self.getBiNormalFromPos(self.guide.apos)
+        blades = getattr(self.guide, "blades", {})
+        self.use_blade = self.settings.get("use_blade", False) and "blade" in blades
+        self.end_normal = blades["blade"].z * -1 if self.use_blade else self.normal
 
         self.length0 = vector.getDistance(self.guide.apos[0], self.guide.apos[1])
         self.length1 = vector.getDistance(self.guide.apos[1], self.guide.apos[2])
@@ -144,7 +147,7 @@ class Component(component.Main):
         t = transform.getTransformLookingAt(
             self.guide.apos[2],
             self.guide.apos[3],
-            self.normal,
+            self.end_normal,
             "xz",
             self.negate,
         )
@@ -279,7 +282,7 @@ class Component(component.Main):
                 m = transform.getTransformLookingAt(
                     self.guide.pos[self.end_guide],
                     self.guide.pos["eff"],
-                    self.normal,
+                    self.end_normal,
                     "x-y",
                     True,
                 )
@@ -289,7 +292,7 @@ class Component(component.Main):
                 m = transform.getTransformLookingAt(
                     self.guide.pos[self.end_guide],
                     self.guide.pos["eff"],
-                    self.normal,
+                    self.end_normal,
                     "xy",
                     False,
                 )
@@ -312,7 +315,7 @@ class Component(component.Main):
         ik_ref_t = transform.getTransformLookingAt(
             self.guide.apos[2],
             self.guide.apos[3],
-            self.normal,
+            self.end_normal,
             "xz",
             self.negate,
         )
@@ -325,7 +328,7 @@ class Component(component.Main):
         trnIK_ref = transform.getTransformLookingAt(
             self.guide.pos[self.end_guide],
             self.guide.pos["eff"],
-            self.normal,
+            self.end_normal,
             "xz",
             self.negate,
         )
@@ -650,7 +653,19 @@ class Component(component.Main):
         if self.negate:
             self.end_ref.attr("rz").set(180.0)
 
-        self.eff_jnt_off = self.end_ref
+        if self.use_blade:
+            self.off_t = transform.getTransformLookingAt(
+                self.guide.pos[self.end_guide],
+                self.guide.pos["eff"],
+                self.end_normal,
+                axis="xy",
+                negate=self.negate,
+            )
+            self.eff_jnt_off = primitive.addTransform(
+                self.end_ref, self.getName("eff_off"), self.off_t
+            )
+        else:
+            self.eff_jnt_off = self.end_ref
 
         self.jnt_pos.append(
             {
@@ -1254,6 +1269,9 @@ class Component(component.Main):
                 lastLimbDiv,
                 "t",
             )
+
+        if self.use_blade:
+            self.eff_jnt_off.setMatrix(self.off_t, worldSpace=True)
 
     # =====================================================
     # CONNECTOR
