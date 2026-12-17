@@ -171,7 +171,7 @@ class CompressableIK:
 
         module_space(
             control=ik_root,
-            space_list=self.ik_control_space,
+            space_list=self.ik_control_space[::-1],
         )
 
         # End control
