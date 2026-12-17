@@ -3,7 +3,7 @@ from PySide6 import QtCore, QtWidgets
 from shiboken6 import wrapInstance
 
 from . import context
-from .metadata import get_metadata_path
+
 from .models import (
     AnimationSequence,
     AnimationSettings,
@@ -17,6 +17,7 @@ from .naming import (
 )
 from .publisher import (
     create_export_jobs,
+    get_existing_exports,
     publish_animations,
 )
 from .storage import load_settings
@@ -470,12 +471,12 @@ class AnimationPublisherUI(QtWidgets.QDialog):
 
             existing = [
                 path.name
-                for job in jobs
-                for path in (
-                    job.path,
-                    get_metadata_path(job.path),
+                for path in get_existing_exports(
+                    jobs=jobs,
+                    export_directory=directory,
+                    shot_name=shot_name,
                 )
-                if path.exists()
+            
             ]
 
             overwrite = False

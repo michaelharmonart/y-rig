@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from .context import get_character_info
 from .models import (
@@ -13,11 +14,11 @@ from .naming import (
     validate_name,
 )
 from .storage import save_settings
-
+from .locking import publish_lock
 from .metadata import (
     AnimationMetadata,
-    get_metadata_path,
-    save_metadata,
+    load_manifest,
+    save_manifest,
 )
 
 
@@ -33,6 +34,23 @@ class ExportJob:
     character: str
     character_code: str
     subshot: str | None = None
+
+def create_animation_metadata(
+    job: ExportJob,
+) -> AnimationMetadata:
+    """Create metadata describing an export job."""
+
+    return AnimationMetadata(
+        name=job.name,
+        character=job.character,
+        character_code=job.character_code,
+        namespace=job.namespace,
+        shot=job.shot_name,
+        subshot=job.subshot,
+        frame_range=job.frame_range,
+        export_start=0,
+        export_model=job.export_model,
+    )
 
 def create_export_jobs(
     settings: AnimationSettings,
@@ -114,32 +132,22 @@ def create_export_jobs(
 
 
 
-def export_animation(job: ExportJob) -> None:
-    """Export an animation and its accompanying metadata."""
+def export_animation(
+    job: ExportJob,
+    metadata: AnimationMetadata,
+    destination: Path,
+) -> None:
+    """Export an individual animation FBX."""
 
     from yrig.ue.anim_export import publish_rig_animation
 
-    job.path.parent.mkdir(
+    destination.parent.mkdir(
         parents=True,
         exist_ok=True,
     )
 
-    metadata = AnimationMetadata(
-        name=job.name,
-        character=job.character,
-        character_code=job.character_code,
-        namespace=job.namespace,
-        shot=job.shot_name,
-        subshot=job.subshot,
-        frame_range=job.frame_range,
-        export_start=0,
-        export_model=job.export_model,
-    )
-
-    get_metadata_path(job.path).unlink(missing_ok=True)
-
     publish_rig_animation(
-        path=job.path,
+        path=destination,
         rig=job.character,
         namespace=job.namespace,
         frame_range=job.frame_range.as_tuple(),
@@ -147,15 +155,48 @@ def export_animation(job: ExportJob) -> None:
         export_start=metadata.export_start,
     )
 
-    if not job.path.is_file():
+    if not destination.is_file():
         raise RuntimeError(
-            f"Animation FBX was not created: {job.path}"
+            f"Animation FBX was not created: {destination}"
         )
 
-    save_metadata(
-        fbx_path=job.path,
-        metadata=metadata,
+    if destination.stat().st_size == 0:
+        raise RuntimeError(
+            f"Animation FBX is empty: {destination}"
+        )
+
+def get_existing_exports(
+    jobs: list[ExportJob],
+    export_directory: Path,
+    shot_name: str,
+) -> list[Path]:
+    """Find existing FBXs or registered animations."""
+
+    manifest = load_manifest(
+        export_directory,
+        shot_name,
     )
+
+    existing: list[Path] = []
+
+    existing_files = {
+        path.name.casefold(): path
+        for path in export_directory.iterdir()
+        if path.is_file()
+    } if export_directory.is_dir() else {}
+
+    for job in jobs:
+        existing_path = existing_files.get(
+            job.path.name.casefold()
+        )
+
+        if existing_path is not None:
+            existing.append(existing_path)
+
+        elif manifest.get_animation(job.name) is not None:
+            existing.append(job.path)
+
+    return existing
 
 
 
@@ -174,28 +215,108 @@ def publish_animations(
         publish_context=publish_context,
     )
 
-    if not overwrite:
-        existing = [
-            str(path)
-            for job in jobs
-            for path in (
-                job.path,
-                get_metadata_path(job.path),
-            )
-            if path.exists()
-        ]
-
-        if existing:
-            raise FileExistsError(
-                "The following publish files already exist:\n"
-                + "\n".join(existing)
-            )
-
     exported_paths: list[Path] = []
 
-    for job in jobs:
-        export_animation(job)
-        exported_paths.append(job.path)
+    with publish_lock(export_directory):
+
+        manifest = load_manifest(
+            export_directory,
+            shot_name,
+        )
+
+        existing = get_existing_exports(
+            jobs,
+            export_directory,
+            shot_name,
+        )
+
+        if existing and not overwrite:
+            raise FileExistsError(
+                "The following animations already exist:\n"
+                + "\n".join(str(path) for path in existing)
+            )
+
+        metadata_entries = [
+            create_animation_metadata(job)
+            for job in jobs
+        ]
+
+        # Validate ownership before exporting any animations.
+        for job, metadata in zip(jobs, metadata_entries):
+
+            previous = manifest.get_animation(
+                metadata.name
+            )
+
+            if previous is not None:
+                if (
+                    previous.character != metadata.character
+                    or previous.namespace != metadata.namespace
+                    or previous.instance != metadata.instance
+                ):
+                    raise ValueError(
+                        f"Animation name collision: "
+                        f"{metadata.name!r} belongs to "
+                        f"{previous.namespace!r}."
+                    )
+
+                if previous.name != metadata.name:
+                    raise ValueError(
+                        "Animation names differ only by case: "
+                        f"{previous.name!r}, {metadata.name!r}"
+                    )
+
+            # Protect against case-only filesystem collisions.
+            for path in existing:
+                if (
+                    path.name.casefold()
+                    == job.path.name.casefold()
+                    and path.name != job.path.name
+                ):
+                    raise ValueError(
+                        f"Filename case collision: {path.name!r}"
+                    )
+
+        for job, metadata in zip(jobs, metadata_entries):
+
+            # Stage the export before replacing a published FBX.
+            with TemporaryDirectory(
+                prefix=".export_",
+                dir=export_directory,
+            ) as temporary_directory:
+
+                temporary_path = (
+                    Path(temporary_directory)
+                    / job.path.name
+                )
+
+                export_animation(
+                    job=job,
+                    metadata=metadata,
+                    destination=temporary_path,
+                )
+
+                # Invalidate the previous entry before replacing
+                # the FBX so stale metadata cannot survive a
+                # failed finalization.
+                if manifest.get_animation(job.name) is not None:
+                    manifest.remove_animation(job.name)
+
+                    save_manifest(
+                        export_directory,
+                        manifest,
+                    )
+
+                temporary_path.replace(job.path)
+
+                manifest.upsert_animation(metadata)
+
+                save_manifest(
+                    export_directory,
+                    manifest,
+                )
+
+            exported_paths.append(job.path)
 
     save_settings(settings)
 
