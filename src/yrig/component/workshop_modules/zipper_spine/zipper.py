@@ -340,7 +340,17 @@ def build_zipper(
 
     control_index = 1
 
-    cmds.addAttr(parent, longName="sub_zipper_vis", attributeType="bool", defaultValue=False)
+    if not cmds.attributeQuery(
+        "sub_zipper_vis",
+        node=parent,
+        exists=True,
+    ):
+        cmds.addAttr(
+            parent,
+            longName="sub_zipper_vis",
+            attributeType="bool",
+            defaultValue=False,
+        )
     sub_vis_attr = f"{parent}.sub_zipper_vis"
 
     # Lower zipper controls
