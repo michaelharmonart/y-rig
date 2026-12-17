@@ -289,6 +289,7 @@ def publish_shot(
             return result
 
         validate_scene_jobs(jobs, shot)
+        result.planned = [job.path for job in jobs]
 
         if dry_run:
             for job in jobs:
@@ -328,10 +329,11 @@ def run_batch(
     on_progress: ProgressCallback | None = None,
     is_cancelled: CancelCallback | None = None,
     dry_run: bool = True,
+    allow_unsaved: bool = False,
 ) -> list[BatchResult]:
     """Process selected shots and restore the original scene."""
 
-    if cmds.file(query=True, modified=True):
+    if cmds.file(query=True, modified=True) and not allow_unsaved:
         raise RuntimeError(
             "The current Maya scene has unsaved changes. "
             "Save your work before running a batch."
@@ -430,5 +432,6 @@ def run_batch(
             total,
             "Finished",
         )
+    
 
     return results

@@ -97,3 +97,7 @@ class BatchResult:
 
     skipped: bool = False
     error: str | None = None
+
+    planned: list[Path] = field(
+        default_factory=list
+    )
