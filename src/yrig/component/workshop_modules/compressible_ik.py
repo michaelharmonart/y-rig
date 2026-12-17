@@ -26,7 +26,7 @@ class ModuleInfo:
     fkik_switch: str
 
 
-class Finger:
+class CompressableIK:
     def __init__(
         self,
         control_color: tuple,
