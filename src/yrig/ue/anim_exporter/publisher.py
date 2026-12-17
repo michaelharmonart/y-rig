@@ -39,6 +39,8 @@ class ExportJob:
     subshot: str | None = None
     instance: str | None = None
 
+    export_start: int = 0
+
 def create_animation_metadata(
     job: ExportJob,
 ) -> AnimationMetadata:
@@ -53,7 +55,7 @@ def create_animation_metadata(
         subshot=job.subshot,
         instance=job.instance,
         frame_range=job.frame_range,
-        export_start=0,
+        export_start=job.export_start,
         export_model=job.export_model,
     )
 
@@ -212,20 +214,44 @@ def get_existing_exports(
 
 
 
-def publish_animations(
-    settings: AnimationSettings,
+def publish_jobs(
+    jobs: list[ExportJob],
     shot_name: str,
     export_directory: Path,
     overwrite: bool = False,
-    publish_context: PublishContext | None = None,
 ) -> list[Path]:
 
-    jobs = create_export_jobs(
-        settings=settings,
-        shot_name=shot_name,
-        export_directory=export_directory,
-        publish_context=publish_context,
-    )
+    if not jobs:
+        return []
+
+    names = set()
+
+    for job in jobs:
+        job.frame_range.validate()
+
+        validate_name(job.name)
+
+        if job.shot_name != shot_name:
+            raise ValueError(
+                f"Export job belongs to a different shot: "
+                f"{job.shot_name}"
+            )
+
+        expected_path = export_directory / f"{job.name}.fbx"
+
+        if job.path.resolve() != expected_path.resolve():
+            raise ValueError(
+                f"Invalid export destination: {job.path}"
+            )
+
+        key = job.name.casefold()
+
+        if key in names:
+            raise ValueError(
+                f"Duplicate animation export: {job.name}"
+            )
+
+        names.add(key)
 
     exported_paths: list[Path] = []
 
@@ -329,6 +355,32 @@ def publish_animations(
                 )
 
             exported_paths.append(job.path)
+
+    return exported_paths
+
+
+def publish_animations(
+    settings: AnimationSettings,
+    shot_name: str,
+    export_directory: Path,
+    overwrite: bool = False,
+    publish_context: PublishContext | None = None,
+) -> list[Path]:
+    """Publish animations from interactive scene settings."""
+
+    jobs = create_export_jobs(
+        settings=settings,
+        shot_name=shot_name,
+        export_directory=export_directory,
+        publish_context=publish_context,
+    )
+
+    exported_paths = publish_jobs(
+        jobs=jobs,
+        shot_name=shot_name,
+        export_directory=export_directory,
+        overwrite=overwrite,
+    )
 
     save_settings(settings)
 
