@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Literal
 
 from maya import cmds
 
@@ -13,6 +14,9 @@ from yrig.transform.utils import (
 )
 
 from .module_shared import module_space
+
+Axis = Literal["X", "Y", "Z"]
+NodeInput = str | float | int
 
 
 @dataclass
@@ -398,3 +402,286 @@ def build_spline_controls(
         cluster_grp=cluster_grp,
         control_grp=control_grp,
     )
+
+
+def build_stretchy_single_chain_ik(
+    name: str,
+    root_reference: str,
+    ik_control: str,
+    end_joint: str,
+    default_stretch: float = 1.0,
+    default_compress: float = 1.0,
+    stretch_attr: str = "stretch",
+    compress_attr: str = "compress",
+    down_axis: Axis = "X",
+) -> str:
+    """
+    Build stretch and compression for a single-segment IK chain.
+
+    Stretch:
+        0.0 = no stretching
+        0.2 = maximum 120% length
+        1.0 = unrestricted stretching
+
+    Compress:
+        0.0 = no compression
+        0.2 = minimum 80% length
+        1.0 = unrestricted compression
+
+    Supports positive and negative joint orientations.
+
+    Assumes an existing IK handle and control setup.
+
+    Returns:
+        Output plug containing the final length ratio.
+    """
+
+    if down_axis not in ("X", "Y", "Z"):
+        raise ValueError(f"Invalid down axis: {down_axis}")
+
+    for value in (default_stretch, default_compress):
+        if not 0.0 <= value <= 1.0:
+            raise ValueError("Default values must be between 0 and 1.")
+
+    # -------------------------------------------------
+    # Cache original joint length
+    # -------------------------------------------------
+
+    length_plug = f"{end_joint}.translate{down_axis}"
+
+    signed_length = cmds.getAttr(length_plug)
+    original_length = abs(signed_length)
+
+    if original_length <= 1e-8:
+        raise ValueError(f"Invalid joint length along {down_axis}.")
+
+    # -------------------------------------------------
+    # Animator attributes
+    # -------------------------------------------------
+
+    for attr, default in (
+        (stretch_attr, default_stretch),
+        (compress_attr, default_compress),
+    ):
+        if not cmds.attributeQuery(
+            attr,
+            node=ik_control,
+            exists=True,
+        ):
+            cmds.addAttr(
+                ik_control,
+                longName=attr,
+                attributeType="double",
+                minValue=0.0,
+                maxValue=1.0,
+                defaultValue=default,
+                keyable=True,
+            )
+
+    stretch_plug = f"{ik_control}.{stretch_attr}"
+    compress_plug = f"{ik_control}.{compress_attr}"
+
+    # -------------------------------------------------
+    # Native node helpers
+    # -------------------------------------------------
+
+    def set_input(plug: str, value: NodeInput) -> None:
+        if isinstance(value, str):
+            cmds.connectAttr(value, plug, force=True)
+        else:
+            cmds.setAttr(plug, value)  # type:ignore
+
+    def md(
+        suffix: str,
+        operation: int,
+        a: NodeInput,
+        b: NodeInput,
+    ) -> str:
+        node = cmds.createNode(
+            "multiplyDivide",
+            name=f"{name}_{suffix}_MD",
+        )
+
+        cmds.setAttr(f"{node}.operation", operation)  # type:ignore
+
+        set_input(f"{node}.input1X", a)
+        set_input(f"{node}.input2X", b)
+
+        return f"{node}.outputX"
+
+    def pma(
+        suffix: str,
+        operation: int,
+        a: NodeInput,
+        b: NodeInput,
+    ) -> str:
+        node = cmds.createNode(
+            "plusMinusAverage",
+            name=f"{name}_{suffix}_PMA",
+        )
+
+        cmds.setAttr(f"{node}.operation", operation)  # type:ignore
+
+        set_input(f"{node}.input1D[0]", a)
+        set_input(f"{node}.input1D[1]", b)
+
+        return f"{node}.output1D"
+
+    def condition(
+        suffix: str,
+        first: NodeInput,
+        second: NodeInput,
+        true: NodeInput,
+        false: NodeInput,
+    ) -> str:
+        node = cmds.createNode(
+            "condition",
+            name=f"{name}_{suffix}_COND",
+        )
+
+        # Greater than.
+        cmds.setAttr(f"{node}.operation", 2)  # type:ignore
+
+        set_input(f"{node}.firstTerm", first)
+        set_input(f"{node}.secondTerm", second)
+        set_input(f"{node}.colorIfTrueR", true)
+        set_input(f"{node}.colorIfFalseR", false)
+
+        return f"{node}.outColorR"
+
+    # -------------------------------------------------
+    # Measure distance
+    # -------------------------------------------------
+
+    distance = cmds.createNode(
+        "distanceBetween",
+        name=f"{name}_distance_DB",
+    )
+
+    cmds.connectAttr(
+        f"{root_reference}.worldMatrix[0]",
+        f"{distance}.inMatrix1",
+    )
+
+    cmds.connectAttr(
+        f"{ik_control}.worldMatrix[0]",
+        f"{distance}.inMatrix2",
+    )
+
+    raw_ratio = md(
+        "raw_ratio",
+        2,
+        f"{distance}.distance",
+        original_length,
+    )
+
+    # -------------------------------------------------
+    # Maximum stretch limit
+    #
+    # max = 1 + 0.8 * stretch / (1 - stretch)
+    # -------------------------------------------------
+
+    remaining = pma(
+        "stretch_remaining",
+        2,
+        1.0,
+        stretch_plug,
+    )
+
+    safe_remaining = condition(
+        "safe_remaining",
+        remaining,
+        0.0001,
+        remaining,
+        0.0001,
+    )
+
+    scaled_stretch = md(
+        "scaled_stretch",
+        1,
+        stretch_plug,
+        0.8,
+    )
+
+    extension_limit = md(
+        "extension_limit",
+        2,
+        scaled_stretch,
+        safe_remaining,
+    )
+
+    max_ratio = pma(
+        "max_ratio",
+        1,
+        1.0,
+        extension_limit,
+    )
+
+    stretch_limited = condition(
+        "stretch_limit",
+        raw_ratio,
+        max_ratio,
+        max_ratio,
+        raw_ratio,
+    )
+
+    stretch_ratio = condition(
+        "full_stretch",
+        stretch_plug,
+        0.999999,
+        raw_ratio,
+        stretch_limited,
+    )
+
+    # -------------------------------------------------
+    # Minimum compression limit
+    #
+    # min = 1 - compress
+    # -------------------------------------------------
+
+    min_ratio = pma(
+        "min_ratio",
+        2,
+        1.0,
+        compress_plug,
+    )
+
+    # Prevent the joint chain from reaching zero length.
+    safe_min_ratio = condition(
+        "safe_min_ratio",
+        min_ratio,
+        0.0001,
+        min_ratio,
+        0.0001,
+    )
+
+    # -------------------------------------------------
+    # Final ratio
+    # -------------------------------------------------
+
+    final_ratio = condition(
+        "compression_limit",
+        stretch_ratio,
+        safe_min_ratio,
+        stretch_ratio,
+        safe_min_ratio,
+    )
+
+    # -------------------------------------------------
+    # Drive signed joint length
+    # -------------------------------------------------
+
+    final_length = md(
+        "final_length",
+        1,
+        final_ratio,
+        signed_length,
+    )
+
+    cmds.connectAttr(
+        final_length,
+        length_plug,
+        force=True,
+    )
+
+    return final_ratio
