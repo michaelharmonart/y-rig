@@ -24,24 +24,43 @@ def get_timeline_frame_range() -> FrameRange:
 def get_pipeline_frame_range(
     publish_context: PublishContext | None = None,
 ) -> FrameRange:
-    """Returns the frame range defined by the pipeline."""
+    """Return the animation range supplied by the pipeline."""
+
     if publish_context is None:
-        raise NotImplementedError(
+        raise ValueError(
             "No pipeline frame range is available."
         )
 
-    return publish_context.frame_range
+    frame_range = publish_context.frame_range
+    frame_range.validate()
+
+    return FrameRange(
+        start=frame_range.start,
+        end=frame_range.end,
+    )
 
 
 def get_default_frame_range(
     publish_context: PublishContext | None = None,
 ) -> FrameRange:
-    """Determines the initial frame range for the tool."""
+    """Prefer the production range over Maya's playback range."""
+
     if publish_context is not None:
         return get_pipeline_frame_range(publish_context)
 
     return get_timeline_frame_range()
 
+
+def get_default_frame_range(
+    publish_context: PublishContext | None = None,
+) -> FrameRange:
+    """Prefer the production range over Maya's playback range."""
+
+    if publish_context is not None:
+        if publish_context.frame_range is not None:
+            return get_pipeline_frame_range(publish_context)
+
+    return get_timeline_frame_range()
 
 def get_shot_name(
     publish_context: PublishContext | None = None,
