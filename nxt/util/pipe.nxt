@@ -39,6 +39,7 @@
                 "merge_groups",
                 "freeze_transforms",
                 "bake_tweaks",
+                "convert_mat_bindings",
                 "bake_face_colors"
             ],
             "attrs": {
@@ -100,6 +101,28 @@
                 "        cmds.polyCollapseTweaks(shape)",
                 "        ",
                 "cmds.select(\"${model_group}\", replace=True)"
+            ]
+        },
+        "/tools_window/tools/pipe/ingest_model/convert_mat_bindings": {
+            "code": [
+                "from maya.api.OpenMaya import MFnDependencyNode, MFnMesh",
+                "",
+                "shapes = cmds.ls(",
+                "    \"${model_group}\", dagObjects=True, type=\"mesh\",",
+                "    noIntermediate=True, long=True, allPaths=True,",
+                ") or []",
+                "",
+                "for shape in shapes:",
+                "    dag_path = yrig.maya_api.utils.get_dag_path(shape)",
+                "    shaders, face_shaders = MFnMesh(dag_path).getConnectedShaders(dag_path.instanceNumber())",
+                "    if not face_shaders:",
+                "        continue",
+                "    shader_index = face_shaders[0]",
+                "    # Preserve subsets when materials differ or any faces are unassigned.",
+                "    if shader_index < 0 or any(index != shader_index for index in face_shaders):",
+                "        continue",
+                "    shading_group = MFnDependencyNode(shaders[shader_index]).name()",
+                "    cmds.sets(shape, edit=True, forceElement=shading_group)"
             ]
         },
         "/tools_window/tools/pipe/ingest_model/freeze_transforms": {
