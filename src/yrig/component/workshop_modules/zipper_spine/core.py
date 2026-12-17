@@ -30,6 +30,8 @@ class ModuleInfo:
     chest_ctrl: Control
     chest_off: Control
     cog_joint: str
+    hip: Control
+    cog: Control
 
 
 class Spine:
@@ -488,6 +490,8 @@ class Spine:
             chest_ctrl=self.chest,
             chest_off=self.chest_off,
             cog_joint=self.cog_joint,
+            hip=self.hip,
+            cog=self.cog,
         )
 
         return spine_info

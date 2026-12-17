@@ -7,7 +7,7 @@ from yrig.component.workshop_modules.ik import (
     build_stretchy_single_chain_ik,
     create_IK_single_chain,
 )
-from yrig.control import create_control
+from yrig.control import create_control, set_override_color
 from yrig.control.core import Control
 from yrig.joint import create_joint
 
@@ -106,12 +106,12 @@ class CompressableIK:
             switch_joints.append(switch_jnt)
 
         # fk
-
+        fk_ctrl_par = self.fk_control_grp
         fk_par = self.guts
         for guide in self.guides:
             fk_ctrl = create_control(
                 name=f"fk_{guide.descriptor}",
-                parent=self.fk_control_grp,
+                parent=fk_ctrl_par,
                 transform=guide.name,
                 size=self.rig_size,
                 control_shape=self.main_control_shape,
@@ -127,6 +127,8 @@ class CompressableIK:
             fk_joints.append(fk_jnt)
             fk_controls.append(fk_ctrl)
             controls.append(fk_ctrl)
+            set_override_color(control=fk_ctrl, color=self.control_color)
+            fk_ctrl_par = fk_ctrl.transform
 
         module_space(control=fk_controls[0], space_list=self.fk_control_space)
 
@@ -148,6 +150,8 @@ class CompressableIK:
             end_joint=ik_joints[1],
         )
 
+        cmds.parent(ik_solver.handle, self.guts)
+
         # Root control
 
         ik_root = create_control(
@@ -158,6 +162,7 @@ class CompressableIK:
             control_shape=self.main_control_shape,
             direction="x",
         )
+        set_override_color(control=ik_root, color=self.control_color)
 
         cmds.parentConstraint(ik_root.transform, ik_joints[0])
 
@@ -179,6 +184,7 @@ class CompressableIK:
             control_shape=self.main_control_shape,
             direction="x",
         )
+        set_override_color(control=ik_end, color=self.control_color)
 
         cmds.parentConstraint(ik_end.transform, ik_solver.handle)
         cmds.orientConstraint(ik_end.transform, ik_joints[1])
@@ -213,6 +219,8 @@ class CompressableIK:
             ik_joints=ik_joints,
             switch_joints=switch_joints,
         )
+
+        cmds.setAttr(fkik_switch_attr, 0)
 
         bind_par = self.joint_parent
         for i, guide in enumerate(self.guides):
