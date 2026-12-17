@@ -38,9 +38,9 @@ def set_attr(
             attr.SetCustom(custom)
         if attr.GetVariability() != variability:
             attr.SetVariability(variability)
-    # Recreating the SparseValueWriter cache for each attr write is kinda gross,
-    # but it works and means we don't have to handle calculating if the attr has changed (with tolerance)
-    UsdUtils.SparseValueWriter().SetAttribute(attr, value)
+    # We get to let USD do all the logic to check if the value is actually different (within a tolerance)
+    # and therefore whether or not it needs to be authored, thanks USD :)
+    UsdUtils.SparseAttrValueWriter(attr, value)
 
 
 def set_metadata(prim: Usd.Prim, key: str, value: Any) -> None:  # noqa: ANN401
