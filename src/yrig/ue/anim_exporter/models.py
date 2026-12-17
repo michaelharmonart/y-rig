@@ -38,7 +38,17 @@ class AnimationSettings:
 
 
 @dataclass(frozen=True)
+class CharacterInfo:
+    name: str
+    character_code: str | None = None
+
+
+@dataclass(frozen=True)
 class PublishContext:
     shot_name: str
     export_directory: Path
     frame_range: FrameRange
+
+    characters: dict[str, CharacterInfo] = field(
+        default_factory=dict
+    )

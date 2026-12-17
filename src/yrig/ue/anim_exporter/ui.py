@@ -3,6 +3,7 @@ from PySide6 import QtCore, QtWidgets
 from shiboken6 import wrapInstance
 
 from . import context
+
 from .models import (
     AnimationSequence,
     AnimationSettings,
@@ -16,6 +17,7 @@ from .naming import (
 )
 from .publisher import (
     create_export_jobs,
+    get_existing_exports,
     publish_animations,
 )
 from .storage import load_settings
@@ -204,6 +206,10 @@ class AnimationPublisherUI(QtWidgets.QDialog):
 
         self.reload_shot.clicked.connect(self._refresh_shot)  # type:ignore
 
+        self.rig_selector.currentIndexChanged.connect(
+            self._update_previews
+        )
+
     # --------------------------------------------------
     # Context
     # --------------------------------------------------
@@ -227,7 +233,9 @@ class AnimationPublisherUI(QtWidgets.QDialog):
     def _refresh_rigs(self) -> None:
         current = self.rig_selector.currentText()
 
-        namespaces = context.get_available_rig_namespaces()
+        namespaces = context.get_available_rig_namespaces(
+            self.publish_context
+        )
 
         self.rig_selector.clear()
         self.rig_selector.addItems(namespaces)
@@ -321,8 +329,13 @@ class AnimationPublisherUI(QtWidgets.QDialog):
 
         self._update_previews()
 
-    def _update_previews(self, *_) -> None:
+    def _update_previews(self, *_: object) -> None:
         settings = self._collect_settings()
+
+        base_name = None
+        character_code = None
+        error_message = None
+        
 
         try:
             base_name = resolve_base_name(
@@ -330,10 +343,32 @@ class AnimationPublisherUI(QtWidgets.QDialog):
                 settings,
             )
 
-        except ValueError:
-            base_name = None
+            character = context.get_character_info(
+                namespace=settings.namespace,
+                publish_context=self.publish_context,
+            )
 
-        self.full_preview.setText(f"{base_name}.fbx" if base_name else "Invalid animation name")
+            character_code = character.character_code
+
+            if character_code is None:
+                raise ValueError("No character code resolved.")
+            
+            instance = context.get_character_instance(
+                namespace=settings.namespace,
+                character=character.name,
+            )
+
+            full_name = resolve_animation_name(
+                base_name=base_name,
+                character_code=character_code,
+                instance=instance,
+            )
+
+            self.full_preview.setText(f"{full_name}.fbx")
+
+        except ValueError as error:
+            error_message = str(error)
+            self.full_preview.setText(error_message)
 
         self.full_preview.setEnabled(settings.export_full)
 
@@ -341,29 +376,40 @@ class AnimationPublisherUI(QtWidgets.QDialog):
             sequence = widget.get_sequence()
 
             try:
-                suffix = validate_name(sequence.suffix)
+                if error_message is not None:
+                    raise ValueError(error_message)
 
                 if base_name is None:
                     raise ValueError("Invalid base name")
 
                 name = resolve_animation_name(
-                    base_name,
-                    suffix,
+                    base_name=base_name,
+                    suffix=sequence.suffix,
+                    character_code=character_code,
+                    instance=instance,
                 )
 
                 widget.set_preview(f"{name}.fbx")
 
-            except ValueError:
-                widget.set_preview("Invalid animation name")
+            except ValueError as error:
+                widget.set_preview(str(error))
 
         count = int(settings.export_full)
 
-        count += sum(sequence.enabled for sequence in settings.sequences)
+        count += sum(
+            sequence.enabled
+            for sequence in settings.sequences
+        )
 
-        self.export_button.setText(f"Export {count} Animation" + ("s" if count != 1 else ""))
+        self.export_button.setText(
+            f"Export {count} Animation"
+            + ("s" if count != 1 else "")
+        )
 
-        self.export_button.setEnabled(count > 0)
-
+        self.export_button.setEnabled(
+            count > 0
+            and error_message is None
+        )
     # --------------------------------------------------
     # Settings
     # --------------------------------------------------
@@ -428,9 +474,18 @@ class AnimationPublisherUI(QtWidgets.QDialog):
                 settings=settings,
                 shot_name=shot_name,
                 export_directory=directory,
+                publish_context=self.publish_context,
             )
 
-            existing = [job.path.name for job in jobs if job.path.exists()]
+            existing = [
+                path.name
+                for path in get_existing_exports(
+                    jobs=jobs,
+                    export_directory=directory,
+                    shot_name=shot_name,
+                )
+            
+            ]
 
             overwrite = False
 
@@ -455,6 +510,7 @@ class AnimationPublisherUI(QtWidgets.QDialog):
                 shot_name=shot_name,
                 export_directory=directory,
                 overwrite=overwrite,
+                publish_context=self.publish_context,
             )
 
         except Exception as error:
