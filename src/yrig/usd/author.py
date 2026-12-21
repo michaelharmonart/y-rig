@@ -35,6 +35,10 @@ def create_attr_sparse(
             attr.SetCustom(custom)
         if attr.GetVariability() != variability:
             attr.SetVariability(variability)
+    set_attr_sparse(attr, value)
+
+
+def set_attr_sparse(attr: Usd.Attribute, value: Any) -> None:  # noqa: ANN401
     # We get to let USD do all the logic to check if the value is actually different (within a tolerance)
     # and therefore whether or not it needs to be authored, thanks USD :)
     UsdUtils.SparseAttrValueWriter(attr, value)

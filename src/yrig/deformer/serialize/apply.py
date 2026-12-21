@@ -9,7 +9,7 @@ def apply_weight_map_from_prim(prim: Usd.Prim, deformer: str, input: str | int) 
     weights: Vt.FloatArray = weights_attr.Get()
 
     point_indices_attr = prim.GetAttribute("pointIndices")
-    if point_indices_attr:
+    if point_indices_attr and point_indices_attr.HasAuthoredValue():
         point_count_attr = prim.GetAttribute("pointCount")
         point_count: int = point_count_attr.Get()
         point_indices: Vt.IntArray = point_indices_attr.Get()

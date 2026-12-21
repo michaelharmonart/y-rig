@@ -336,12 +336,12 @@ def apply_pose_interpolator_data_from_prim(
     driver_euler_twists_attr = prim.GetAttribute("driverEulerTwists")
     driver_euler_twists: Vt.BoolArray = driver_euler_twists_attr.Get()
     driver_orients_attr = prim.GetAttribute("driverOrients")
-    if driver_orients_attr:
+    if driver_orients_attr and driver_orients_attr.HasAuthoredValue():
         driver_orients: Vt.Vec3dArray = driver_orients_attr.Get()
     else:
         driver_orients = None
     driver_rotate_axes_attr = prim.GetAttribute("driverRotateAxes")
-    if driver_rotate_axes_attr:
+    if driver_rotate_axes_attr and driver_rotate_axes_attr.HasAuthoredValue():
         driver_rotate_axes: Vt.Vec3dArray = driver_rotate_axes_attr.Get()
     else:
         driver_rotate_axes = None
@@ -384,7 +384,7 @@ def apply_pose_interpolator_data_from_prim(
                 )
 
     driver_controller_indices_attr = prim.GetAttribute("driverControllerIndices")
-    if driver_controller_indices_attr:
+    if driver_controller_indices_attr and driver_controller_indices_attr.HasAuthoredValue():
         controller_indices: Vt.Vec2iArray = driver_controller_indices_attr.Get()
         driver_controllers_attr = prim.GetAttribute("driverControllers")
         driver_controllers: Vt.StringArray = driver_controllers_attr.Get()
@@ -432,11 +432,11 @@ def apply_pose_interpolator_pose_from_prim(
     is_independent: bool = is_independent_attr.Get()
     pose.is_independent.set(is_independent)
     rotation_falloff_attr = prim.GetAttribute("poseRotationFalloff")
-    if rotation_falloff_attr:
+    if rotation_falloff_attr and rotation_falloff_attr.HasAuthoredValue():
         rotation_falloff: float = rotation_falloff_attr.Get()
         pose.pose_rotation_falloff.set(rotation_falloff)
     translation_falloff_attr = prim.GetAttribute("poseTranslationFalloff")
-    if translation_falloff_attr:
+    if translation_falloff_attr and translation_falloff_attr.HasAuthoredValue():
         translation_falloff: float = translation_falloff_attr.Get()
         if not math.isclose(translation_falloff, 0):
             pose.pose_translation_falloff.set(translation_falloff)
@@ -447,7 +447,7 @@ def apply_pose_interpolator_pose_from_prim(
     num_drivers = len(pose_interpolator.driver.get_indices())
 
     pose_rotations_attr = prim.GetAttribute("poseRotations")
-    if pose_rotations_attr:
+    if pose_rotations_attr and pose_rotations_attr.HasAuthoredValue():
         pose_rotations: Vt.QuatdArray = pose_rotations_attr.Get()
         for index, rotation in enumerate(pose_rotations):
             rotation: Gf.Quatd = rotation  # noqa
@@ -458,7 +458,7 @@ def apply_pose_interpolator_pose_from_prim(
         for index in range(num_drivers):
             pose.pose_rotation[index].set((0, 0, 0, 1))
     pose_translations_attr = prim.GetAttribute("poseTranslations")
-    if pose_translations_attr:
+    if pose_translations_attr and pose_translations_attr.HasAuthoredValue():
         pose_translations: Vt.Vec3dArray = pose_translations_attr.Get()
         for index, translation in enumerate(pose_translations):
             pose.pose_translation[index].set(translation)
@@ -467,7 +467,7 @@ def apply_pose_interpolator_pose_from_prim(
             pose.pose_translation[index].set((0, 0, 0))
 
     controller_indices_attr = prim.GetAttribute("controllerIndices")
-    if controller_indices_attr:
+    if controller_indices_attr and controller_indices_attr.HasAuthoredValue():
         controller_indices: Vt.Vec2iArray = controller_indices_attr.Get()
         controller_names_attr = prim.GetAttribute("controllerNames")
         controller_names: Vt.StringArray = controller_names_attr.Get()
