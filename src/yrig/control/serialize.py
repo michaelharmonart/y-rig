@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import math
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
@@ -27,7 +26,6 @@ from yrig.maya_api.utils import get_depend_node
 from yrig.name import natural_sort_key
 from yrig.spline.math import maya_to_standard_knots
 from yrig.transform import create_transform, get_shapes
-from yrig.usd.author import create_attr_sparse, set_attr_sparse
 from yrig.usd.compose import create_export_stage
 from yrig.usd.geom import get_transformed_points
 
@@ -599,22 +597,28 @@ def define_prim_from_control_shape_data(
 
     curves = UsdGeom.NurbsCurves.Define(stage, path)
     curves_prim = curves.GetPrim()
-    set_attr_sparse(curves.GetCurveVertexCountsAttr(), vertex_counts)
-    set_attr_sparse(curves.GetPointsAttr(), points)
-    weights_attr = curves.GetPointWeightsAttr()
-    if any(not math.isclose(weight, 1) for weight in weights) or weights_attr.HasAuthoredValue():
-        set_attr_sparse(weights_attr, weights)
-    set_attr_sparse(curves.GetKnotsAttr(), knots)
-    set_attr_sparse(curves.GetRangesAttr(), ranges)
-    set_attr_sparse(curves.GetOrderAttr(), orders)
-    create_attr_sparse(
-        curves_prim,
-        "maya:form",
-        Sdf.ValueTypeNames.TokenArray,
-        forms,
-        custom=True,
-        variability=Sdf.VariabilityVarying,
-    )
+    forms_attr = curves_prim.GetAttribute("maya:form")
+    if not forms_attr:
+        forms_attr = curves_prim.CreateAttribute(
+            "maya:form",
+            Sdf.ValueTypeNames.TokenArray,
+            custom=True,
+            variability=Sdf.VariabilityVarying,
+        )
+    values = [
+        (curves.GetCurveVertexCountsAttr(), Vt.IntArray(vertex_counts)),
+        (curves.GetPointsAttr(), Vt.Vec3fArray(points)),
+        (curves.GetPointWeightsAttr(), Vt.DoubleArray(weights)),
+        (curves.GetKnotsAttr(), Vt.DoubleArray(knots)),
+        (curves.GetRangesAttr(), Vt.Vec2dArray(ranges)),
+        (curves.GetOrderAttr(), Vt.IntArray(orders)),
+        (forms_attr, Vt.TokenArray(forms)),
+    ]
+    # Control shapes are bundled together and can easily change topology.
+    # We choose to override the entire prim or nothing at all to avoid them going out of sync
+    if any(attr.Get() != value for attr, value in values):
+        for attr, value in values:
+            attr.Set(value)
     return curves_prim
 
 
