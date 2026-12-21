@@ -55,16 +55,16 @@ extend-select = [
     "RUF",
 ]
 ignore = [
-    "missing-return-type-special-method",
-    "missing-type-args",
-    "missing-type-kwargs",
+    "missing-return-annotation-for-special-method",
+    "unannotated-args",
+    "unannotated-kwargs",
     "unused-variable",
-    "if-else-block-instead-of-if-exp",
-    "camelcase-imported-as-lowercase",
+    "if-else-assignment-to-same-variable",
+    "camel-case-imported-as-lowercase",
     "line-too-long",
     "ambiguous-unicode-character-docstring",
     "noqa-comments",
-    "blind-except",
+    "catch-exception-or-base-exception",
     "repeated-append",
 ]
 
