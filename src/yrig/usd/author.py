@@ -19,7 +19,7 @@ def define_prim(stage: Usd.Stage, path: Sdf.Path | str, type_name: str) -> Usd.P
     return prim
 
 
-def set_attr(
+def create_attr_sparse(
     prim: Usd.Prim,
     name: str,
     type_name: Sdf.ValueTypeName,
@@ -31,9 +31,6 @@ def set_attr(
     attr = prim.GetAttribute(name)
     if not attr:
         attr = prim.CreateAttribute(name, type_name, custom, variability)
-    else:
-        if attr.GetTypeName() != type_name:
-            raise ValueError(f"Incompatible attribute type at {attr.GetPath()}: {type_name}")
         if attr.IsCustom() != custom:
             attr.SetCustom(custom)
         if attr.GetVariability() != variability:

@@ -4,7 +4,7 @@ from pxr import Sdf, Usd, Vt
 
 from yrig.deformer.core import get_path_at_index, get_weights
 from yrig.maya_api.node import WeightGeometryFilterNode
-from yrig.usd.author import deactivate_missing_children, define_prim, set_attr
+from yrig.usd.author import create_attr_sparse, deactivate_missing_children, define_prim
 
 
 def define_weight_map_prim_from_weights(
@@ -19,11 +19,13 @@ def define_weight_map_prim_from_weights(
     sparse_weights: Vt.FloatArray = Vt.FloatArray.FromNumpy(sparse_array)
     point_indices: Vt.IntArray = Vt.IntArray.FromNumpy(point_indices_array)
 
-    set_attr(weight_map_prim, "weights", Sdf.ValueTypeNames.FloatArray, sparse_weights)
+    create_attr_sparse(weight_map_prim, "weights", Sdf.ValueTypeNames.FloatArray, sparse_weights)
 
     if point_indices is not None:
-        set_attr(weight_map_prim, "pointCount", Sdf.ValueTypeNames.Int, len(weights))
-        set_attr(weight_map_prim, "pointIndices", Sdf.ValueTypeNames.IntArray, point_indices)
+        create_attr_sparse(weight_map_prim, "pointCount", Sdf.ValueTypeNames.Int, len(weights))
+        create_attr_sparse(
+            weight_map_prim, "pointIndices", Sdf.ValueTypeNames.IntArray, point_indices
+        )
     return weight_map_prim
 
 
@@ -41,9 +43,11 @@ def define_deformer_weights_prim_from_deformer(
     input_geometries = [str(input.input_geometry.get_input()) for input in deformer_node.input]
     original_geometries = [str(input.get_input()) for input in deformer_node.original_geometry]
 
-    set_attr(deformer_prim, "inputGeometries", Sdf.ValueTypeNames.StringArray, input_geometries)
+    create_attr_sparse(
+        deformer_prim, "inputGeometries", Sdf.ValueTypeNames.StringArray, input_geometries
+    )
 
-    set_attr(
+    create_attr_sparse(
         deformer_prim, "originalGeometries", Sdf.ValueTypeNames.StringArray, original_geometries
     )
 

@@ -10,7 +10,12 @@ from yrig.maya_api.enum import PoseInterpolatorPoseControllerDataItemType
 from yrig.maya_api.node import PoseInterpolatorManagerNode, PoseInterpolatorNode
 from yrig.rbf.pose_interpolator.core import resolve_pose_interpolator_node
 from yrig.transform import get_transform
-from yrig.usd.author import deactivate_missing_children, define_prim, set_attr, set_metadata
+from yrig.usd.author import (
+    create_attr_sparse,
+    deactivate_missing_children,
+    define_prim,
+    set_metadata,
+)
 
 from .data import (
     PoseInterpolatorControllerDataItem,
@@ -274,38 +279,38 @@ def define_prim_from_pose_interpolator(
 ) -> Usd.Prim:
     pose_interpolator_prim = define_prim(stage, path, "PoseInterpolator")
 
-    set_attr(
+    create_attr_sparse(
         pose_interpolator_prim,
         "allowNegativeWeights",
         Sdf.ValueTypeNames.Bool,
         pose_interpolator.allow_negative_weights.get(),
     )
-    set_attr(
+    create_attr_sparse(
         pose_interpolator_prim,
         "enableRotation",
         Sdf.ValueTypeNames.Bool,
         pose_interpolator.enable_rotation.get(),
     )
-    set_attr(
+    create_attr_sparse(
         pose_interpolator_prim,
         "enableTranslation",
         Sdf.ValueTypeNames.Bool,
         pose_interpolator.enable_translation.get(),
     )
 
-    set_attr(
+    create_attr_sparse(
         pose_interpolator_prim,
         "interpolation",
         Sdf.ValueTypeNames.Token,
         pose_interpolator.interpolation.get().usd_token,
     )
-    set_attr(
+    create_attr_sparse(
         pose_interpolator_prim,
         "outputSmoothing",
         Sdf.ValueTypeNames.Float,
         pose_interpolator.output_smoothing.get(),
     )
-    set_attr(
+    create_attr_sparse(
         pose_interpolator_prim,
         "regularization",
         Sdf.ValueTypeNames.Double,
@@ -338,25 +343,25 @@ def define_prim_from_pose_interpolator(
             controller_indices.append((driver_index, controller_index))
             controllers.append(str(controller_input))
 
-    set_attr(pose_interpolator_prim, "drivers", Sdf.ValueTypeNames.StringArray, drivers)
-    set_attr(
+    create_attr_sparse(pose_interpolator_prim, "drivers", Sdf.ValueTypeNames.StringArray, drivers)
+    create_attr_sparse(
         pose_interpolator_prim,
         "driverEulerTwists",
         Sdf.ValueTypeNames.BoolArray,
         driver_euler_twists,
     )
-    set_attr(
+    create_attr_sparse(
         pose_interpolator_prim, "driverTwistAxes", Sdf.ValueTypeNames.TokenArray, driver_twist_axes
     )
 
     if controller_indices:
-        set_attr(
+        create_attr_sparse(
             pose_interpolator_prim,
             "driverControllerIndices",
             Sdf.ValueTypeNames.Int2Array,
             controller_indices,
         )
-        set_attr(
+        create_attr_sparse(
             pose_interpolator_prim, "driverControllers", Sdf.ValueTypeNames.StringArray, controllers
         )
 
@@ -385,13 +390,19 @@ def define_prim_from_pose_interpolator_pose(
     if Sdf.Path(path).name != name:
         set_metadata(pose_prim, "displayName", name)
 
-    set_attr(pose_prim, "isEnabled", Sdf.ValueTypeNames.Bool, pose_attr.is_enabled.get())
-    set_attr(pose_prim, "isIndependent", Sdf.ValueTypeNames.Bool, pose_attr.is_independent.get())
-    set_attr(pose_prim, "poseType", Sdf.ValueTypeNames.Token, pose_attr.pose_type.get().usd_token)
-    set_attr(pose_prim, "gaussianFalloff", Sdf.ValueTypeNames.Float, pose_attr.pose_falloff.get())
+    create_attr_sparse(pose_prim, "isEnabled", Sdf.ValueTypeNames.Bool, pose_attr.is_enabled.get())
+    create_attr_sparse(
+        pose_prim, "isIndependent", Sdf.ValueTypeNames.Bool, pose_attr.is_independent.get()
+    )
+    create_attr_sparse(
+        pose_prim, "poseType", Sdf.ValueTypeNames.Token, pose_attr.pose_type.get().usd_token
+    )
+    create_attr_sparse(
+        pose_prim, "gaussianFalloff", Sdf.ValueTypeNames.Float, pose_attr.pose_falloff.get()
+    )
 
     if pose_interpolator.enable_rotation.get():
-        set_attr(
+        create_attr_sparse(
             pose_prim,
             "poseRotationFalloff",
             Sdf.ValueTypeNames.Float,
@@ -405,9 +416,11 @@ def define_prim_from_pose_interpolator_pose(
                 for q in (pose_rotation.get(),)
             ]
         )
-        set_attr(pose_prim, "poseRotations", Sdf.ValueTypeNames.QuatdArray, pose_rotations)
+        create_attr_sparse(
+            pose_prim, "poseRotations", Sdf.ValueTypeNames.QuatdArray, pose_rotations
+        )
     if pose_interpolator.enable_translation.get():
-        set_attr(
+        create_attr_sparse(
             pose_prim,
             "poseTranslationFalloff",
             Sdf.ValueTypeNames.Float,
@@ -421,7 +434,9 @@ def define_prim_from_pose_interpolator_pose(
                 for v in (pose_translation.get(),)
             ]
         )
-        set_attr(pose_prim, "poseTranslations", Sdf.ValueTypeNames.Point3dArray, pose_translations)
+        create_attr_sparse(
+            pose_prim, "poseTranslations", Sdf.ValueTypeNames.Point3dArray, pose_translations
+        )
 
     controller_indices = []
     controller_names = []
@@ -445,12 +460,22 @@ def define_prim_from_pose_interpolator_pose(
             controller_values.append(float(controller_value))
 
     if controller_indices:
-        set_attr(pose_prim, "controllerIndices", Sdf.ValueTypeNames.Int2Array, controller_indices)
-        set_attr(pose_prim, "controllerNames", Sdf.ValueTypeNames.StringArray, controller_names)
-        set_attr(pose_prim, "controllerTypes", Sdf.ValueTypeNames.TokenArray, controller_types)
-        set_attr(pose_prim, "controllerValues", Sdf.ValueTypeNames.DoubleArray, controller_values)
+        create_attr_sparse(
+            pose_prim, "controllerIndices", Sdf.ValueTypeNames.Int2Array, controller_indices
+        )
+        create_attr_sparse(
+            pose_prim, "controllerNames", Sdf.ValueTypeNames.StringArray, controller_names
+        )
+        create_attr_sparse(
+            pose_prim, "controllerTypes", Sdf.ValueTypeNames.TokenArray, controller_types
+        )
+        create_attr_sparse(
+            pose_prim, "controllerValues", Sdf.ValueTypeNames.DoubleArray, controller_values
+        )
 
     pose_output = pose_interpolator.output[pose_index]
     outputs = pose_output.get_outputs()
-    set_attr(pose_prim, "outputs", Sdf.ValueTypeNames.StringArray, [str(out) for out in outputs])
+    create_attr_sparse(
+        pose_prim, "outputs", Sdf.ValueTypeNames.StringArray, [str(out) for out in outputs]
+    )
     return pose_prim

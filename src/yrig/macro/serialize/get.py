@@ -4,7 +4,7 @@ from pxr import Sdf, Usd
 
 from yrig.maya_api.node.anim_curve import AnimCurveNode
 from yrig.maya_api.utils import get_depend_node
-from yrig.usd.author import deactivate_missing_children, define_prim, set_attr
+from yrig.usd.author import create_attr_sparse, deactivate_missing_children, define_prim
 
 
 def get_scene_driven_keys() -> list[str]:
@@ -16,21 +16,21 @@ def define_prim_from_driven_key(
 ) -> Usd.Prim:
     driven_key_prim = define_prim(stage, path, "AnimCurve")
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "input",
         Sdf.ValueTypeNames.String,
         str(driven_key.input.get_input(skip_conversion_nodes=True) or ""),
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "output",
         Sdf.ValueTypeNames.StringArray,
         [str(out) for out in driven_key.output.get_outputs(skip_conversion_nodes=True)],
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "keyTime",
         Sdf.ValueTypeNames.DoubleArray,
@@ -38,14 +38,14 @@ def define_prim_from_driven_key(
     )
 
     driven_key_mfn: MFnAnimCurve = MFnAnimCurve(get_depend_node(driven_key))
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "keyValue",
         Sdf.ValueTypeNames.DoubleArray,
         [driven_key_mfn.value(i) for i in range(driven_key_mfn.numKeys)],
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "keyTanIn",
         Sdf.ValueTypeNames.Double2Array,
@@ -55,14 +55,14 @@ def define_prim_from_driven_key(
         ],
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "keyTanInType",
         Sdf.ValueTypeNames.TokenArray,
         [token.get().usd_token for token in driven_key.key_tan_in_type],
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "keyTanOut",
         Sdf.ValueTypeNames.Double2Array,
@@ -72,42 +72,42 @@ def define_prim_from_driven_key(
         ],
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "keyTanOutType",
         Sdf.ValueTypeNames.TokenArray,
         [token.get().usd_token for token in driven_key.key_tan_out_type],
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "keyTanLocked",
         Sdf.ValueTypeNames.BoolArray,
         [attr.get() for attr in driven_key.key_tan_locked],
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "keyWeightLocked",
         Sdf.ValueTypeNames.BoolArray,
         [attr.get() for attr in driven_key.key_weight_locked],
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "preInfinity",
         Sdf.ValueTypeNames.Token,
         driven_key.pre_infinity.get().usd_token,
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "postInfinity",
         Sdf.ValueTypeNames.Token,
         driven_key.post_infinity.get().usd_token,
     )
 
-    set_attr(
+    create_attr_sparse(
         driven_key_prim,
         "weightedTangents",
         Sdf.ValueTypeNames.Bool,
