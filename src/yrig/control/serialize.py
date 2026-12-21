@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
@@ -16,13 +17,19 @@ from maya.api.OpenMaya import (
     MPointArray,
     MSpace,
 )
+from pxr import Gf, Sdf, Usd, UsdGeom, Vt
 
 from yrig.control.utils import get_tagged_controls
 from yrig.io import confirm_overwrite
 from yrig.io.json import export_json, load_json
+from yrig.maya_api.enum import NurbsCurveForm
 from yrig.maya_api.utils import get_depend_node
 from yrig.name import natural_sort_key
+from yrig.spline.math import maya_to_standard_knots
 from yrig.transform import create_transform, get_shapes
+from yrig.usd.author import create_attr_sparse, set_attr_sparse
+from yrig.usd.compose import create_export_stage
+from yrig.usd.geom import get_transformed_points
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -66,7 +73,7 @@ class NurbsCurveData:
     degree: int
     form: int
     cv_positions: list[tuple[float, float, float]]
-    cv_weights: list[float]
+    cv_weights: list[float] | None
     knots: list[float]
 
     def to_dict(self) -> dict:
@@ -149,8 +156,6 @@ def get_control_shape_data(curve: str) -> ControlShapeData:
     for curve_shape in get_shapes(transform=curve):
         degree: int = cmds.getAttr(curve_shape + ".degree")
         form: int = cmds.getAttr(curve_shape + ".form")
-        cv_positions: list[tuple[float, float, float]]
-        cv_weights: list[float]
         cv_positions, cv_weights = get_cv_data(curve_shape=curve_shape)
         knots: list[float] = get_knots(curve_shape=curve_shape)
         curve_data = NurbsCurveData(degree, form, cv_positions, cv_weights, knots)
@@ -158,8 +163,19 @@ def get_control_shape_data(curve: str) -> ControlShapeData:
     return ControlShapeData(curves)
 
 
-def export_control_shape_data_to_json(data: ControlShapeData, json_file: Path) -> None:
-    export_json(json_file, data.to_dict(), compact=False)
+def export_control_shape_data_to_usd(data: ControlShapeData, name: str, filepath: Path) -> None:
+    stage = create_export_stage()
+    prim = define_prim_from_control_shape_data(stage, f"/{name}", data)
+    stage.SetDefaultPrim(prim)
+    to_export = stage.GetEditTarget().GetLayer()
+    to_export.Export(str(filepath), args={"format": "usda"})
+
+
+def control_shape_data_from_usd(filepath: Path) -> ControlShapeData:
+    stage = Usd.Stage.Open(str(filepath))
+    prim = stage.GetDefaultPrim()
+    data = control_shape_data_from_prim(prim)
+    return data
 
 
 def control_shape_data_from_json(json_file: Path) -> ControlShapeData:
@@ -172,15 +188,27 @@ def control_shape_data_from_library(curve_shape: ControlShape | str) -> ControlS
     if isinstance(curve_shape, str):
         curve_shape: ControlShape = ControlShape[curve_shape.strip().upper()]
     if curve_shape not in _control_shape_data_cache:
-        # check if curve dict is a file and convert it to dictionary if it is
-        file_path: Path = SHAPE_LIBRARY_DIR / f"{curve_shape.filename}.json"
+        file_path: Path = SHAPE_LIBRARY_DIR / f"{curve_shape.filename}.usda"
         if not file_path.exists():
             raise RuntimeError(
                 f"The shape file for {curve_shape.filename} couldn't be found in the shape library. "
                 f"You must write out the file {file_path} before reading."
             )
-        _control_shape_data_cache[curve_shape] = control_shape_data_from_json(file_path)
+        _control_shape_data_cache[curve_shape] = control_shape_data_from_usd(file_path)
     return _control_shape_data_cache[curve_shape]
+
+
+def _build_points(curve: NurbsCurveData) -> MPointArray:
+    resolved_weights = (
+        curve.cv_weights if curve.cv_weights is not None else [1 for i in curve.cv_positions]
+    )
+    points = MPointArray(
+        [
+            MPoint(x, y, z, weight)
+            for (x, y, z), weight in zip(curve.cv_positions, resolved_weights, strict=True)
+        ]
+    )
+    return points
 
 
 def create_shape_from_named_curve_data(
@@ -190,14 +218,7 @@ def create_shape_from_named_curve_data(
 ) -> str:
     """Create a NURBS curve shape directly under a transform."""
     curve = named_curve.curve
-
-    points = MPointArray(
-        [
-            MPoint(x, y, z, weight)
-            for (x, y, z), weight in zip(curve.cv_positions, curve.cv_weights, strict=True)
-        ]
-    )
-
+    points = _build_points(curve)
     shape_obj = MFnNurbsCurve().create(
         points,
         MDoubleArray(curve.knots),
@@ -226,7 +247,8 @@ def create_curve_from_data(
             named_curve, curve_transform, use_name=False
         )
         shape_name = f"{curve_transform}Shape" if index == 0 else f"{curve_transform}Shape{index}"
-        cmds.rename(shape_node, shape_name)
+        if shape_name != shape_node:
+            cmds.rename(shape_node, shape_name)
     if parent is not None:
         cmds.parent(curve_transform, parent)
     if name is not None:
@@ -280,14 +302,14 @@ def write_curve_to_library(
     if not name:
         name: str = curve
 
-    json_path: Path = SHAPE_LIBRARY_DIR / f"{name}.json"
-    if json_path.exists():
+    usd_path: Path = SHAPE_LIBRARY_DIR / f"{name}.usda"
+    if usd_path.exists():
         if force:
             pass
         else:
             confirm: str = cmds.confirmDialog(
                 title="File Overwrite",
-                message=f"{json_path} already exists and will be overwritten, are you sure you want to write the file?",
+                message=f"{usd_path} already exists and will be overwritten, are you sure you want to write the file?",
                 button=["Yes", "No"],
                 defaultButton="Yes",
                 cancelButton="No",
@@ -298,14 +320,14 @@ def write_curve_to_library(
             else:
                 log.info(
                     f"The control shape file for {curve} was not written as there was already a file present at:"
-                    f"{json_path}"
+                    f"{usd_path}"
                 )
                 return
 
     # get curve data
     curve_data = get_control_shape_data(curve=curve)
-    export_control_shape_data_to_json(curve_data, json_path)
-    log.info(f"The control shape for {curve} was written to the shape library at {json_path}")
+    export_control_shape_data_to_usd(curve_data, name, usd_path)
+    log.info(f"The control shape for {curve} was written to the shape library at {usd_path}")
 
 
 def _resolve_controls_ordered(controls: Iterable[str] | None) -> list[str]:
@@ -364,10 +386,7 @@ def add_override_for_controls(
 def load_control_shapes_file(filepath: Path) -> dict[str, ControlShapeData]:
     if not filepath.exists():
         raise RuntimeError(f"There was no control shapes file found at {filepath}")
-
-    with Path(filepath).open() as json_file:
-        control_dict = load_json(filepath, dict)
-
+    control_dict = load_json(filepath, dict)
     return {control: ControlShapeData.from_dict(data) for control, data in control_dict.items()}
 
 
@@ -449,15 +468,6 @@ class NurbsCurveShapeState:
             color_rgb,
             color_alpha,
         )
-
-
-def _build_points(curve: NurbsCurveData) -> MPointArray:
-    return MPointArray(
-        [
-            MPoint(x, y, z, w)
-            for (x, y, z), w in zip(curve.cv_positions, curve.cv_weights, strict=True)
-        ]
-    )
 
 
 def write_curve_data_to_shape(shape: str, curve: NurbsCurveData) -> None:
@@ -545,3 +555,112 @@ def apply_control_shapes_files(
         apply_control_shape_data(control, control_shape_data)
 
     log.info("Control shapes loaded and applied from %s", list(filepaths))
+
+
+def get_standard_knot_domain(knots: Sequence[float], order: int) -> tuple[float, float]:
+    degree = order - 1
+    if len(knots) < 2 * order:
+        raise ValueError("Knot vector is too short for the specified curve order.")
+
+    min_val = knots[degree]
+    max_val = knots[-order]
+    return (min_val, max_val)
+
+
+def define_prim_from_control_shape_data(
+    stage: Usd.Stage, path: Sdf.Path | str, data: ControlShapeData
+) -> Usd.Prim:
+    vertex_counts = []
+    points = []
+    weights = []
+    orders = []
+    knots = []
+    ranges = []
+    forms = []
+    for named_curve_data in data.curves:
+        curve_data = named_curve_data.curve
+        raw_points = [Gf.Vec3f(*point) for point in curve_data.cv_positions]
+        resolved_weights = (
+            curve_data.cv_weights
+            if curve_data.cv_weights is not None
+            else [1 for i in curve_data.cv_positions]
+        )
+        points.extend(raw_points)
+        weights.extend(resolved_weights)
+        vertex_counts.append(len(raw_points))
+        converted_knots = maya_to_standard_knots(
+            curve_data.knots, curve_data.degree, curve_data.form == NurbsCurveForm.PERIODIC
+        )
+        knots.extend(converted_knots)
+        order = curve_data.degree + 1
+        orders.append(order)
+        ranges.append(Gf.Vec2d(*get_standard_knot_domain(converted_knots, order)))
+        forms.append(NurbsCurveForm(curve_data.form).usd_token)
+
+    curves = UsdGeom.NurbsCurves.Define(stage, path)
+    curves_prim = curves.GetPrim()
+    set_attr_sparse(curves.GetCurveVertexCountsAttr(), vertex_counts)
+    set_attr_sparse(curves.GetPointsAttr(), points)
+    weights_attr = curves.GetPointWeightsAttr()
+    if any(not math.isclose(weight, 1) for weight in weights) or weights_attr.HasAuthoredValue():
+        set_attr_sparse(weights_attr, weights)
+    set_attr_sparse(curves.GetKnotsAttr(), knots)
+    set_attr_sparse(curves.GetRangesAttr(), ranges)
+    set_attr_sparse(curves.GetOrderAttr(), orders)
+    create_attr_sparse(
+        curves_prim,
+        "maya:form",
+        Sdf.ValueTypeNames.TokenArray,
+        forms,
+        custom=True,
+        variability=Sdf.VariabilityVarying,
+    )
+    return curves_prim
+
+
+def control_shape_data_from_prim(prim: Usd.Prim) -> ControlShapeData:
+    curves = UsdGeom.NurbsCurves(prim)
+    vertex_counts = curves.GetCurveVertexCountsAttr().Get()
+    points = curves.GetPointsAttr().Get()
+    weights_attr = curves.GetPointWeightsAttr()
+    if weights_attr and weights_attr.HasAuthoredValue():
+        weights = weights_attr.Get()
+    else:
+        weights = None
+    orders = curves.GetOrderAttr().Get()
+    knots = curves.GetKnotsAttr().Get()
+    forms_attr = prim.GetAttribute("maya:form")
+    if forms_attr and forms_attr.HasAuthoredValue():
+        forms = forms_attr.Get()
+    else:
+        forms = None
+    curves_transform = curves.GetLocalTransformation()
+    transformed = not Gf.IsClose(curves_transform, Gf.Matrix4d(1), 1e-12)
+    cv_offset = 0
+    knot_offset = 0
+    named_curves = []
+    for index, num_cvs in enumerate(vertex_counts):
+        order: int = orders[index]
+        degree = order - 1
+        num_knots: int = num_cvs + order
+        raw_points: Vt.Vec3fArray = points[cv_offset : cv_offset + num_cvs]
+        if transformed:
+            transformed_cv_positions = get_transformed_points(raw_points, curves_transform)
+        else:
+            transformed_cv_positions = raw_points
+        cv_positions = [(cv[0], cv[1], cv[2]) for cv in transformed_cv_positions]
+        raw_cv_weights: Vt.DoubleArray | None = (
+            weights[cv_offset : cv_offset + num_cvs] if weights else None
+        )
+        cv_weights = list(raw_cv_weights) if raw_cv_weights else None
+        raw_curve_knots: Vt.DoubleArray = knots[knot_offset : knot_offset + num_knots]
+        curve_knots = list(raw_curve_knots)[1:-1]
+        form_string: str | None = forms[index] if forms else None
+        form = NurbsCurveForm.from_usd_token(form_string) if form_string else NurbsCurveForm.OPEN
+        curve_data = NurbsCurveData(degree, form, cv_positions, cv_weights, curve_knots)
+        curve_name = f"{prim.GetName()}Shape{index if index > 0 else ''}"
+        named_curves.append(NamedNurbsCurveData(curve_name, curve_data))
+        cv_offset += num_cvs
+        knot_offset += num_knots
+
+    return ControlShapeData(named_curves)

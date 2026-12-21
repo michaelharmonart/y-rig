@@ -462,6 +462,29 @@ class UnsignedAxis(IntEnum):
         raise ValueError(f"Unknown unsigned axis token: {token!r}")
 
 
+class NurbsCurveForm(IntEnum):
+    OPEN = 0
+    CLOSED = 1
+    PERIODIC = 2
+
+    @property
+    def usd_token(self) -> str:
+        match self:
+            case NurbsCurveForm.OPEN:
+                return "open"
+            case NurbsCurveForm.CLOSED:
+                return "closed"
+            case NurbsCurveForm.PERIODIC:
+                return "periodic"
+
+    @classmethod
+    def from_usd_token(cls, token: str) -> NurbsCurveForm:
+        for member in cls:
+            if member.usd_token == token:
+                return member
+        raise ValueError(f"Unknown nurbsCurve form token: {token!r}")
+
+
 class UvPinNormalOverride(IntEnum):
     AUTO = 0
     RAIL_CURVE = 1

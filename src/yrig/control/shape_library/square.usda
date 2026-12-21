@@ -1,0 +1,16 @@
+#usda 1.0
+(
+    defaultPrim = "squareS"
+)
+
+def NurbsCurves "squareS"
+{
+    int[] curveVertexCounts = [5]
+    double[] knots = [0, 0, 1, 2, 3, 4, 4]
+    custom uniform token[] maya:form = ["open"]
+    int[] order = [2]
+    point3f[] points = [(-1, 0, 1), (-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1)]
+    double[] pointWeights = [1, 1, 1, 1, 1]
+    double2[] ranges = [(0, 4)]
+}
+
