@@ -6,7 +6,7 @@ from maya import cmds
 from maya.api.OpenMaya import MMatrix
 
 from yrig.build.mgear_api.joint import add_to_joint_set
-from yrig.control.core import Control
+from yrig.structs.transform import HasTransform
 from yrig.transform import match_transform, matrix_constraint, set_world_matrix
 
 JOINT_SUFFIX: str = "_jnt"
@@ -49,13 +49,14 @@ def _register_joint(joint: str) -> None:
 
 def create_joint(
     name: str,
-    transform: str | Control | MMatrix | None = None,
+    transform: str | HasTransform | MMatrix | None = None,
     parent: str | None = None,
     *,
     connect: bool = True,
     radius: float = 1,
     add_to_set: bool = True,
 ) -> str:
+    """Create a joint from a transform name, matrix, or object exposing ``transform``."""
     if parent is not None:
         joint = cmds.createNode(
             "joint", name=f"{name}{JOINT_SUFFIX}", skipSelect=True, parent=parent
@@ -65,14 +66,16 @@ def create_joint(
     source_transform: str | None = None
     if transform is None:
         pass
-    elif isinstance(transform, Control):
-        source_transform = transform.transform
     elif isinstance(transform, str):
         source_transform = transform
     elif isinstance(transform, MMatrix):
         set_world_matrix(joint, transform, use_joint_orient=True)
+    elif isinstance(transform, HasTransform):
+        source_transform = transform.transform
     else:
-        raise RuntimeError(f"{transform} is not a valid transform name or MMatrix")
+        raise RuntimeError(
+            f"{transform} is not a valid transform name, MMatrix, or object with a transform name"
+        )
     if source_transform is not None:
         match_transform(joint, source_transform, use_joint_orient=True)
         if connect:

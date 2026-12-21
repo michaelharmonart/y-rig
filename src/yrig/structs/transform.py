@@ -1,6 +1,15 @@
 from __future__ import annotations
 
 import math
+from typing import Protocol, runtime_checkable
+
+
+@runtime_checkable
+class HasTransform(Protocol):
+    """An object exposing the name of a Maya transform node."""
+
+    @property
+    def transform(self) -> str: ...
 
 
 class Vector3:
