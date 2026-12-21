@@ -60,7 +60,7 @@ def get_node_logger(node_path: str) -> logging.Logger:
 
 # We wrap the NXT execution so we can have nice progress reporting :)
 class ProgressStage(Stage):
-    def execute_nodes(self, node_paths, layer, parameters=None):  # noqa: ANN001, ANN201
+    def execute_nodes(self, node_paths, layer, parameters=None, use_layer=False):  # noqa: ANN001, ANN201
         """Execute nodes at given `node_paths` using given `layer`. Returns
         runtime layer object that if passed as layer argument to successive
         calls will "continue" execution with the same cached values.
@@ -74,6 +74,12 @@ class ProgressStage(Stage):
         :param parameters: Optional dict of {'/node.attr': value} to be
         applied before execution begins.
         :type parameters: dict
+        :param use_layer: True when layer, a comp layer that is not a
+            runtime layer, was composited for this run and the stage is
+            unchanged since: it is run in, rather than composited again.
+            Left False, layer is left as it is, and the run is in a new
+            comp of the stage as it is now.
+        :type use_layer: bool
         :raises ValueError: When layer argument has invalid value;
         GraphError: For any exception raised by a node's compute.
         :return: Runtime CompLayer that can be used for continued execution.
@@ -86,7 +92,10 @@ class ProgressStage(Stage):
         nxt_path.clear_file_expand_cache()
         self._inferred_comp_cache = {}
         if not layer.runtime:
-            dup_comp = self.build_stage(layer.layer_idx())
+            if use_layer:
+                dup_comp = layer
+            else:
+                dup_comp = self.build_stage(layer.layer_idx())
             runtime_layer: CompLayer = self.setup_runtime_layer(dup_comp, parameters=parameters)
         else:
             runtime_layer: CompLayer = layer
