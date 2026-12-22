@@ -60,7 +60,15 @@ def get_node_logger(node_path: str) -> logging.Logger:
 
 # We wrap the NXT execution so we can have nice progress reporting :)
 class ProgressStage(Stage):
-    def execute_nodes(self, node_paths, layer, parameters=None, use_layer=False):  # noqa: ANN001, ANN201
+    def execute_nodes(  # noqa: ANN201
+        self,
+        node_paths,  # noqa: ANN001
+        layer,  # noqa: ANN001
+        parameters=None,  # noqa: ANN001
+        use_layer=False,  # noqa: ANN001
+        line_skips=None,  # noqa: ANN001
+        debugger=None,  # noqa: ANN001
+    ):
         """Execute nodes at given `node_paths` using given `layer`. Returns
         runtime layer object that if passed as layer argument to successive
         calls will "continue" execution with the same cached values.
@@ -80,6 +88,13 @@ class ProgressStage(Stage):
             Left False, layer is left as it is, and the run is in a new
             comp of the stage as it is now.
         :type use_layer: bool
+        :param line_skips: Optional dict of {node path: [line, ...]}, the
+        lines of each node's own code to leave out, counted from 1, see
+        nxt.line_skips. Given, it replaces those of the runtime layer.
+        :type line_skips: dict
+        :param debugger: Optional, stops the code at line breakpoints. Given,
+        it replaces the runtime layer's.
+        :type debugger: nxt.debugger.LineDebugger
         :raises ValueError: When layer argument has invalid value;
         GraphError: For any exception raised by a node's compute.
         :return: Runtime CompLayer that can be used for continued execution.
@@ -92,16 +107,25 @@ class ProgressStage(Stage):
         nxt_path.clear_file_expand_cache()
         self._inferred_comp_cache = {}
         if not layer.runtime:
+            # A new run, not one carrying on: tell its divergences afresh.
+            self._reported_divergences = set()
             if use_layer:
                 dup_comp = layer
             else:
                 dup_comp = self.build_stage(layer.layer_idx())
-            runtime_layer: CompLayer = self.setup_runtime_layer(dup_comp, parameters=parameters)
+            runtime_layer = self.setup_runtime_layer(
+                dup_comp, parameters=parameters, line_skips=line_skips, debugger=debugger
+            )
         else:
-            runtime_layer: CompLayer = layer
+            runtime_layer = layer
             if parameters:
                 self.set_runtime_parameters(parameters, runtime_layer)
-
+            if line_skips is not None:
+                runtime_layer.line_skips = line_skips
+            if debugger is not None:
+                runtime_layer.debugger = debugger
+        exit_exception = None
+        exit_type = None
         with progress_step("NXT", total=len(node_paths)):
             for path in node_paths:
                 curr_node = runtime_layer.lookup(path)
