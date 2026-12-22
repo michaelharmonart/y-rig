@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -20,7 +20,6 @@ from pxr import Gf, Sdf, Usd, UsdGeom, Vt
 
 from yrig.control.utils import get_tagged_controls
 from yrig.io import confirm_overwrite
-from yrig.io.json import export_json, load_json
 from yrig.maya_api.enum import NurbsCurveForm
 from yrig.maya_api.utils import get_depend_node
 from yrig.name import natural_sort_key
@@ -76,19 +75,6 @@ class NurbsCurveData:
     cv_weights: list[float] | None
     knots: list[float]
 
-    def to_dict(self) -> dict:
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, data: dict) -> NurbsCurveData:
-        return cls(
-            degree=data["degree"],
-            form=data["form"],
-            cv_positions=[tuple(p) for p in data["cv_positions"]],
-            cv_weights=data["cv_weights"],
-            knots=data["knots"],
-        )
-
 
 @dataclass(frozen=True)
 class NamedNurbsCurveData:
@@ -99,18 +85,6 @@ class NamedNurbsCurveData:
 @dataclass(frozen=True)
 class ControlShapeData:
     curves: list[NamedNurbsCurveData]
-
-    def to_dict(self) -> dict:
-        return {curve.name: curve.curve.to_dict() for curve in self.curves}
-
-    @classmethod
-    def from_dict(cls, data: dict) -> ControlShapeData:
-        return cls(
-            curves=[
-                NamedNurbsCurveData(name, NurbsCurveData.from_dict(curve_data))
-                for name, curve_data in data.items()
-            ]
-        )
 
 
 def get_cv_data(curve_shape: str) -> tuple[list[tuple[float, float, float]], list[float]]:
@@ -176,11 +150,6 @@ def control_shape_data_from_usd(filepath: Path) -> ControlShapeData:
     prim = stage.GetDefaultPrim()
     data = control_shape_data_from_prim(prim)
     return data
-
-
-def control_shape_data_from_json(json_file: Path) -> ControlShapeData:
-    data = load_json(json_file, dict)
-    return ControlShapeData.from_dict(data)
 
 
 def control_shape_data_from_library(curve_shape: ControlShape | str) -> ControlShapeData:
@@ -337,59 +306,6 @@ def _resolve_controls_ordered(controls: Iterable[str] | None = None) -> list[str
         return sorted(controls, key=natural_sort_key)
 
 
-def export_control_shapes_file(
-    filepath: Path, controls: Iterable[str] | None = None, force: bool = False
-) -> bool:
-    """Export control shape data for the specified controls."""
-    resolved_controls = _resolve_controls_ordered(controls)
-    controls_shape_dict_data: dict[str, dict[str, ControlShapeData]] = {
-        control: get_control_shape_data(control).to_dict() for control in resolved_controls
-    }
-    if not confirm_overwrite(filepath, force):
-        return False
-    export_json(filepath, controls_shape_dict_data, compact=False)
-    log.info(f"Successfully exported control shapes file to {filepath}")
-    return True
-
-
-def add_override_for_controls(
-    filepath: Path, controls: Iterable[str] | None = None, force: bool = False
-) -> bool:
-    """Add control shape overrides to an existing shape file,
-    or if it doesn't exist create it and add the overrides.
-    """
-    resolved_controls = _resolve_controls_ordered(controls)
-    if filepath.exists():
-        control_shapes = load_control_shapes_file(filepath)
-    else:
-        control_shapes = {}
-    override_controls_shapes: dict[str, ControlShapeData] = {
-        control: get_control_shape_data(control) for control in resolved_controls
-    }
-    control_shapes.update(override_controls_shapes)
-    sorted_control_shapes = dict(
-        sorted(control_shapes.items(), key=lambda item: natural_sort_key(item[0]))
-    )
-    if not confirm_overwrite(filepath, force):
-        return False
-    export_json(
-        filepath,
-        {control: data.to_dict() for control, data in control_shapes.items()},
-        compact=False,
-    )
-    log.info(
-        f"Successfully added overrides for control shape(s): {', '.join(resolved_controls)} to file at {filepath}"
-    )
-    return True
-
-
-def load_control_shapes_file(filepath: Path) -> dict[str, ControlShapeData]:
-    if not filepath.exists():
-        raise RuntimeError(f"There was no control shapes file found at {filepath}")
-    control_dict = load_json(filepath, dict)
-    return {control: ControlShapeData.from_dict(data) for control, data in control_dict.items()}
-
-
 # Storing control data on the shape node is dumb, but for alwaysDrawOnTop it's the only way.
 # Also mGear hooks things like visibility to the shape for some reason, so we need to maintain these.
 @dataclass
@@ -516,45 +432,6 @@ def apply_control_shape_data(control: str, data: ControlShapeData) -> None:
             # Whatever wasn't matched by name no longer exists in the data
     if old_shapes:
         cmds.delete(list(old_shapes.values()))  # type: ignore
-
-
-def compose_control_shapes_files(
-    filepaths: Sequence[Path],
-) -> dict[str, ControlShapeData]:
-    """Compose control shape data from multiple files."""
-    composed: dict[str, ControlShapeData] = {}
-    for filepath in reversed(filepaths):
-        if filepath.exists() and filepath.is_file():
-            control_shapes = load_control_shapes_file(filepath)
-        composed.update(control_shapes)
-    return composed
-
-
-def apply_control_shapes_file(filepath: Path, controls: Iterable[str] | None = None) -> None:
-    """Apply control shape data from a file."""
-    resolved_controls = set(_resolve_controls_ordered(controls))
-    control_shapes_data = load_control_shapes_file(filepath)
-    for control, control_shape_data in control_shapes_data.items():
-        if control not in resolved_controls:
-            continue
-        apply_control_shape_data(control, control_shape_data)
-    log.info(f"Control shapes loaded and applied from {filepath}")
-
-
-def apply_control_shapes_files(
-    filepaths: Iterable[Path], controls: Iterable[str] | None = None
-) -> None:
-    """
-    Apply composed control shape data from multiple files.
-    The highest layer should be given first, and then weaker layers/parents afterward.
-    """
-    resolved_controls = set(_resolve_controls_ordered(controls))
-    for control, control_shape_data in compose_control_shapes_files(list(filepaths)).items():
-        if control not in resolved_controls:
-            continue
-        apply_control_shape_data(control, control_shape_data)
-
-    log.info("Control shapes loaded and applied from %s", list(filepaths))
 
 
 def get_standard_knot_domain(knots: Sequence[float], order: int) -> tuple[float, float]:
