@@ -237,12 +237,12 @@
             "attrs": {
                 "control_shapes_filepath": {
                     "type": "raw",
-                    "value": "${file::${rig_path}/data/control_shapes.json}"
+                    "value": "${file::${rig_path}/data/control_shapes.usd}"
                 }
             },
             "code": [
                 "import_paths = [Path(filepath) for filepath in ${filelist::${control_shapes_filepath}}]",
-                "yrig.control.serialize.apply_control_shapes_files(import_paths)",
+                "yrig.control.serialize.import_control_shape_layers(import_paths)",
                 "cmds.refresh()"
             ]
         },
@@ -1520,7 +1520,8 @@
             ],
             "attrs": {
                 "relative_filepath": {
-                    "value": "data/control_shapes.json"
+                    "type": "raw",
+                    "value": "data/control_shapes.usd"
                 },
                 "resolved_import_paths": {
                     "type": "raw",
@@ -1529,71 +1530,42 @@
             }
         },
         "/tools_window/tools/control_shapes/control_shapes_io/export": {
-            "child_order": [
-                "export_selected"
-            ],
             "attrs": {
                 "text": {
                     "value": "Export Control Shapes"
                 }
             },
             "code": [
-                "export_root_path = Path(\"${export_root_path}\")",
-                "if not export_root_path.exists():",
-                "    raise NotADirectoryError",
+                "export_root_path = \"${export_root_path}\"",
+                "if not export_root_path or not Path(export_root_path).is_dir():",
+                "    raise ValueError(f\"Invalid directory: {export_root_path}\")",
                 "export_path = Path(\"${export_path}\")",
-                "yrig.control.serialize.export_control_shapes_file(",
-                "    filepath=export_path, ",
-                "    force=${force}",
-                ")"
-            ]
-        },
-        "/tools_window/tools/control_shapes/control_shapes_io/export/export_selected": {
-            "instance": "/menuItem",
-            "attrs": {
-                "text": {
-                    "value": "Export Selected Control Shapes"
-                }
-            },
-            "code": [
-                "export_root_path = Path(\"${export_root_path}\")",
-                "if not export_root_path.exists():",
-                "    raise NotADirectoryError",
-                "export_path = Path(\"${export_path}\")",
-                "yrig.control.serialize.add_override_for_controls(",
-                "    filepath=export_path, ",
-                "    controls=yrig.select.get_selection(), ",
+                "export_path_resolved = export_path.resolve()",
+                "",
+                "base_layer_filepath_strings = ${filelist::${import_filepath}}",
+                "base_layer_paths = [",
+                "    path",
+                "    for filepath in base_layer_filepath_strings",
+                "    if (path := Path(filepath)).resolve() != export_path_resolved",
+                "]",
+                "",
+                "yrig.control.serialize.export_control_shapes_layer(",
+                "    export_path, ",
+                "    base_layer_paths,",
                 "    force=${force}",
                 ")"
             ]
         },
         "/tools_window/tools/control_shapes/control_shapes_io/import": {
-            "child_order": [
-                "import_selected"
-            ],
             "attrs": {
                 "text": {
                     "value": "Import Control Shapes"
                 }
             },
             "code": [
-                "import_paths = [Path(filepath) for filepath in ${resolved_import_paths}]",
-                "yrig.control.serialize.apply_control_shapes_files(import_paths)"
-            ]
-        },
-        "/tools_window/tools/control_shapes/control_shapes_io/import/import_selected": {
-            "instance": "/menuItem",
-            "attrs": {
-                "text": {
-                    "value": "Import Selected Control Shapes"
-                }
-            },
-            "code": [
-                "import_paths = [Path(filepath) for filepath in ${resolved_import_paths}]",
-                "yrig.control.serialize.apply_control_shapes_files(",
-                "    import_paths, ",
-                "    yrig.select.get_selection(),",
-                ")"
+                "layer_filepath_strings = ${filelist::${import_filepath}}",
+                "layer_paths = [Path(filepath) for filepath in layer_filepath_strings]",
+                "yrig.control.serialize.import_control_shape_layers(layer_paths)"
             ]
         },
         "/tools_window/tools/driven_keys_io": {
