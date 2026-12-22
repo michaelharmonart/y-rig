@@ -26,6 +26,8 @@ from yrig.maya_api.utils import get_depend_node
 from yrig.name import natural_sort_key
 from yrig.spline.math import maya_to_standard_knots
 from yrig.transform import create_transform, get_shapes
+from yrig.usd import compose_layers
+from yrig.usd.author import define_prim
 from yrig.usd.compose import create_export_stage
 from yrig.usd.geom import get_transformed_points
 
@@ -328,7 +330,7 @@ def write_curve_to_library(
     log.info(f"The control shape for {curve} was written to the shape library at {usd_path}")
 
 
-def _resolve_controls_ordered(controls: Iterable[str] | None) -> list[str]:
+def _resolve_controls_ordered(controls: Iterable[str] | None = None) -> list[str]:
     if controls is None:
         return sorted(get_tagged_controls(), key=natural_sort_key)
     else:
@@ -606,19 +608,36 @@ def define_prim_from_control_shape_data(
             variability=Sdf.VariabilityVarying,
         )
     values = [
-        (curves.GetCurveVertexCountsAttr(), Vt.IntArray(vertex_counts)),
         (curves.GetPointsAttr(), Vt.Vec3fArray(points)),
+        (curves.GetCurveVertexCountsAttr(), Vt.IntArray(vertex_counts)),
         (curves.GetPointWeightsAttr(), Vt.DoubleArray(weights)),
         (curves.GetKnotsAttr(), Vt.DoubleArray(knots)),
         (curves.GetRangesAttr(), Vt.Vec2dArray(ranges)),
         (curves.GetOrderAttr(), Vt.IntArray(orders)),
         (forms_attr, Vt.TokenArray(forms)),
     ]
+    target_points = values[0][1]
+    source_points = curves.GetPointsAttr().Get()
+
     # Control shapes are bundled together and can easily change topology.
     # We choose to override the entire prim or nothing at all to avoid them going out of sync
-    if any(attr.Get() != value for attr, value in values):
-        for attr, value in values:
-            attr.Set(value)
+    other_attributes_match = all(
+        attr.Get() == value
+        for attr, value in values[1:]  # Skip point positions here
+    )
+    if source_points is not None and other_attributes_match:
+        current_points = get_transformed_points(
+            source_points,
+            curves.GetLocalTransformation(),
+        )
+        if current_points == target_points:
+            return curves_prim
+    # Incoming points already contain the edits, so disable inherited transforms.
+    if curves.GetOrderedXformOps():
+        curves.ClearXformOpOrder()
+
+    for attr, value in values:
+        attr.Set(value)
     return curves_prim
 
 
@@ -668,3 +687,52 @@ def control_shape_data_from_prim(prim: Usd.Prim) -> ControlShapeData:
         knot_offset += num_knots
 
     return ControlShapeData(named_curves)
+
+
+def define_prim_from_scene_control_shapes(stage: Usd.Stage, path: Sdf.Path | str) -> Usd.Prim:
+    root = define_prim(stage, path, "Scope")
+    resolved_controls = _resolve_controls_ordered()
+    controls_shape_data: dict[str, ControlShapeData] = {
+        control: get_control_shape_data(control) for control in resolved_controls
+    }
+    for control, data in controls_shape_data.items():
+        define_prim_from_control_shape_data(stage, root.GetPath().AppendChild(control), data)
+    return root
+
+
+def export_control_shapes_layer(
+    filepath: Path, base_layer_paths: Iterable[Path] | None = None, *, force: bool = False
+) -> bool:
+
+    stage = create_export_stage(base_layer_paths)
+    root = define_prim_from_scene_control_shapes(stage, "/control_shapes")
+    to_export = stage.GetEditTarget().GetLayer()
+    if stage.GetDefaultPrim() != root:
+        to_export.defaultPrim = root.GetName()
+    if to_export.empty:
+        log.info(
+            f"No control shape changes to export. No file written to {filepath}",
+        )
+        return False
+    if not confirm_overwrite(filepath, force):
+        return False
+    to_export.Export(str(filepath), args={"format": "usda"})
+    log.info(f"Control shape data exported to {filepath}")
+    return True
+
+
+def import_control_shape_layers(layer_paths: Path | Iterable[Path]) -> list[str]:
+    stage = compose_layers(layer_paths)
+    resolved_controls = set(_resolve_controls_ordered())
+    control_shapes_prim = stage.GetPrimAtPath("/control_shapes")
+    applied = []
+    for prim in Usd.PrimRange(control_shapes_prim):
+        if prim.IsA(UsdGeom.NurbsCurves):  # type: ignore
+            control = prim.GetName()
+            if control not in resolved_controls:
+                continue
+            control_data = control_shape_data_from_prim(prim)
+            apply_control_shape_data(control, control_data)
+            applied.append(control)
+    log.info(f"Control shape data imported from {layer_paths}")
+    return applied
