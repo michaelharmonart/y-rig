@@ -259,8 +259,7 @@ class PointArrayAttribute(ValueArrayAttribute[tuple[float, float, float]]):
         result = np.empty((count, 4), dtype=np.float64)
 
         if count:
-            util = om.MScriptUtil()
-            util.createFromList([0.0] * (count * 4), count * 4)
+            util = om.MScriptUtil(om.MDoubleArray(count * 4, 0.0))
             ptr = util.asDouble4Ptr()
 
             points.get(ptr)
@@ -280,8 +279,7 @@ class PointArrayAttribute(ValueArrayAttribute[tuple[float, float, float]]):
 
         count = data.shape[0]
         if count:
-            util = om.MScriptUtil()
-            util.createFromList([0.0] * data.size, data.size)
+            util = om.MScriptUtil(om.MDoubleArray(data.size, 0.0))
             ptr = util.asDouble4Ptr()
 
             memmove(int(ptr), data.ctypes.data, data.nbytes)

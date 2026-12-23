@@ -79,8 +79,7 @@ def _resolve_geometry_filter_options(
 
 
 def _float_buffer(count: int) -> tuple[om.MScriptUtil, Any]:
-    util = om.MScriptUtil()
-    util.createFromList([0.0] * count, count)
+    util = om.MScriptUtil(om.MDoubleArray(count, 0.0))
     return util, util.asFloatPtr()
 
 
