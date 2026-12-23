@@ -1,17 +1,21 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from ctypes import memmove
 from enum import IntEnum
 from typing import (
     TYPE_CHECKING,
     Any,
     ClassVar,
     Generic,
+    Literal,
     Self,
     TypeAlias,
     TypeVar,
 )
 
+import numpy as np
+from maya import OpenMaya as om
 from maya import cmds
 from maya.api.OpenMaya import MMatrix
 
@@ -241,6 +245,53 @@ class UInt64ArrayAttribute(ValueArrayAttribute[int]):
 
 class PointArrayAttribute(ValueArrayAttribute[tuple[float, float, float]]):
     maya_type = "pointArray"
+
+    def get_numpy(self) -> np.ndarray[tuple[Any, Literal[4]], np.dtype[np.float64]]:
+        selection = om.MSelectionList()
+        selection.add(self.attr_path)
+        plug = om.MPlug()
+        selection.getPlug(0, plug)
+
+        point_data = plug.asMObject()
+        fn_points = om.MFnPointArrayData(point_data)
+        points = fn_points.array()
+        count = points.length()
+        result = np.empty((count, 4), dtype=np.float64)
+
+        if count:
+            util = om.MScriptUtil()
+            util.createFromList([0.0] * (count * 4), count * 4)
+            ptr = util.asDouble4Ptr()
+
+            points.get(ptr)
+            memmove(result.ctypes.data, int(ptr), result.nbytes)
+
+        return result
+
+    def set_numpy(self, array: np.ndarray[tuple[Any, Literal[4]], np.dtype[np.float64]]) -> None:
+        data = np.ascontiguousarray(array, dtype=np.float64)
+        if data.ndim != 2 or data.shape[1] != 4:
+            raise ValueError(f"Expected point array with shape (N, 4), got {data.shape}")
+
+        selection = om.MSelectionList()
+        selection.add(self.attr_path)
+        plug = om.MPlug()
+        selection.getPlug(0, plug)
+
+        count = data.shape[0]
+        if count:
+            util = om.MScriptUtil()
+            util.createFromList([0.0] * data.size, data.size)
+            ptr = util.asDouble4Ptr()
+
+            memmove(int(ptr), data.ctypes.data, data.nbytes)
+            maya_points = om.MPointArray(ptr, count)
+        else:
+            maya_points = om.MPointArray()
+
+        fn_data = om.MFnPointArrayData()
+        point_data = fn_data.create(maya_points)
+        plug.setMObject(point_data)
 
 
 class ComponentListAttribute(ValueArrayAttribute[str]):
