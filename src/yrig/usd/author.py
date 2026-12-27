@@ -94,9 +94,11 @@ def set_attr_group_sparse(attrs: Iterable[tuple[Usd.Attribute, Any]]) -> bool:
     return False
 
 
-def set_metadata(prim: Usd.Prim, key: str, value: Any) -> None:  # noqa: ANN401
-    if prim.GetMetadata(key) != value:
-        prim.SetMetadata(key, value)
+def set_display_name_sparse(object: Usd.Object, display_name: str) -> bool:
+    if object.GetName() != display_name and object.GetDisplayName() != display_name:
+        object.SetDisplayName(display_name)
+        return True
+    return False
 
 
 def deactivate_missing_children(prim: Usd.Prim, names: Iterable[str]) -> None:

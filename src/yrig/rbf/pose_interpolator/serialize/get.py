@@ -14,7 +14,7 @@ from yrig.usd.author import (
     create_attr_sparse,
     deactivate_missing_children,
     define_prim,
-    set_metadata,
+    set_display_name_sparse,
 )
 
 from .data import (
@@ -225,8 +225,7 @@ def _define_pose_interpolator_directory_prim(
     stage: Usd.Stage, path: Sdf.Path, name: str
 ) -> Usd.Prim:
     prim = define_prim(stage, path, "Scope")
-    if path.name != name:
-        set_metadata(prim, "displayName", name)
+    set_display_name_sparse(prim, name)
     return prim
 
 
@@ -387,8 +386,7 @@ def define_prim_from_pose_interpolator_pose(
     pose_attr = pose_interpolator.pose[pose_index]
 
     name = pose_attr.pose_name.get()
-    if Sdf.Path(path).name != name:
-        set_metadata(pose_prim, "displayName", name)
+    set_display_name_sparse(pose_prim, name)
 
     create_attr_sparse(pose_prim, "isEnabled", Sdf.ValueTypeNames.Bool, pose_attr.is_enabled.get())
     create_attr_sparse(
