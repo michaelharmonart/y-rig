@@ -1,4 +1,5 @@
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
+from itertools import chain
 from typing import Any, Literal
 
 import numpy as np
@@ -13,8 +14,7 @@ from maya.api.OpenMaya import (
     MPoint,
     MPointArray,
 )
-from numpy._typing._nbit_base import _32Bit
-from pxr import Sdf, Usd, UsdSkel, Vt
+from pxr import Sdf, Tf, Usd, UsdSkel, Vt
 
 from yrig.deformer.blendshape.core import (
     get_blendshape_input_shape,
@@ -33,7 +33,7 @@ from yrig.maya_api.enum import BlendShapeInbetweenTargetType, BlendShapePostDefo
 from yrig.maya_api.node import BlendShapeNode
 from yrig.maya_api.utils import get_dag_path, get_plug
 from yrig.shape import get_component_mfn_and_type_of_shape
-from yrig.usd.author import set_attr_group_sparse
+from yrig.usd.author import set_attr_group_sparse, set_display_name_sparse
 
 from .data import (
     BlendShapeData,
@@ -257,7 +257,7 @@ def get_blendshape_data(
 
 
 def _item_index_to_weight(index: int) -> float:
-    return (index - 5000) % 1000
+    return (index - 5000) / 1000
 
 
 def _weight_to_item_index(weight: float) -> int:
@@ -267,7 +267,7 @@ def _weight_to_item_index(weight: float) -> int:
 def _target_group_item_arrays(
     target_item: BlendShapeInputTargetItemAttribute,
 ) -> tuple[
-    np.ndarray[tuple[Any, Literal[4]], np.dtype[np.float64]],
+    np.ndarray[tuple[Any, Literal[3]], np.dtype[np.float64]],
     np.ndarray[tuple[Any, Literal[1]], np.dtype[np.int32]],
 ]:
     deltas = target_item.input_points_target.get_numpy()[:, :3]
@@ -280,6 +280,26 @@ def _target_group_item_arrays(
     offsets = deltas[nonzero]
     point_indices = component_indices_array[nonzero]
     return offsets, point_indices
+
+
+def _align_offsets(
+    point_indices_arrays: Sequence[np.ndarray[tuple[Any, Literal[1]], np.dtype[np.int32]]],
+    offsets_arrays: Sequence[np.ndarray[tuple[Any, Literal[3]], np.dtype[np.float64]]],
+) -> tuple[
+    np.ndarray[tuple[Any, Literal[1]], np.dtype[np.int32]],
+    list[np.ndarray[tuple[Any, Literal[3]], np.dtype[np.float32]]],
+]:
+    union_point_indices = np.unique(np.concatenate(point_indices_arrays))
+
+    aligned_offsets_arrays: list[np.ndarray[tuple[Any, Literal[3]], np.dtype[np.float32]]] = []
+    for point_indices, offsets in zip(point_indices_arrays, offsets_arrays, strict=True):
+        aligned_offsets: np.ndarray[tuple[Any, Literal[3]], np.dtype[np.float32]] = np.zeros(
+            (len(union_point_indices), 3), dtype=np.float32
+        )
+        positions = np.searchsorted(union_point_indices, point_indices)
+        aligned_offsets[positions] = offsets
+        aligned_offsets_arrays.append(aligned_offsets)
+    return union_point_indices, aligned_offsets_arrays
 
 
 def define_blendshape_prim_from_target_group(
@@ -303,6 +323,7 @@ def define_blendshape_prim_from_target_group(
     main_item = target_group.input_target_item[6000]
     primary_offsets, primary_point_indices = _target_group_item_arrays(main_item)
 
+    inbetween_display_names = {}
     inbetween_weights = {}
     inbetween_offsets = {}
     inbetween_point_indices = {}
@@ -315,42 +336,70 @@ def define_blendshape_prim_from_target_group(
             inbetween_index
         ]
         inbetween_name = inbetween_info.inbetween_target_name.get()
+        inbetween_attr_name = Tf.MakeValidIdentifier(inbetween_name)
         if inbetween_info.inbetween_target_type.get() != BlendShapeInbetweenTargetType.ABSOLUTE:
             raise NotImplementedError(
                 "There is currently no support for converting relative blendShape inbetween targets to absolute "
                 "(which are what the UsdSkel BlendShape schema stores them as)."
             )
         offsets, point_indices = _target_group_item_arrays(inbetween_item)
-        if not inbetween_name:
+        if not inbetween_attr_name:
             raise RuntimeError("Inbetweens must have a set name for USD serialization.")
-        if inbetween_name in inbetween_weights:
-            raise RuntimeError("Inbetweens must have unique names for USD serialization.")
-        inbetween_weights[inbetween_name] = inbetween_weight
-        inbetween_offsets[inbetween_name] = offsets
-        inbetween_point_indices[inbetween_name] = point_indices
+        if inbetween_attr_name in inbetween_weights:
+            raise RuntimeError(
+                "Inbetweens must have unique names for USD serialization. "
+                f"{inbetween_name} normalized to {inbetween_attr_name} is the normalized name of another inbetween on this blendshape."
+            )
+        inbetween_display_names[inbetween_attr_name] = inbetween_name
+        inbetween_weights[inbetween_attr_name] = inbetween_weight
+        inbetween_offsets[inbetween_attr_name] = offsets
+        inbetween_point_indices[inbetween_attr_name] = point_indices
 
-    if not inbetween_weights:
-        offsets_vt = Vt.Vec3fArray.FromNumpy(primary_offsets)
-        point_indices_vt = Vt.IntArray.FromNumpy(primary_point_indices)
-        set_attr_group_sparse(
+    point_indices_arrays = [primary_point_indices, *inbetween_point_indices.values()]
+    offsets_arrays = [primary_offsets, *inbetween_offsets.values()]
+    union_point_indices, aligned_offsets_arrays = _align_offsets(
+        point_indices_arrays, offsets_arrays
+    )
+    aligned_primary_offsets = aligned_offsets_arrays[0]
+    inbetween_aligned_offsets = {
+        inbetween: offset_array
+        for inbetween, offset_array in zip(
+            inbetween_offsets.keys(), aligned_offsets_arrays[1:], strict=True
+        )
+    }
+    point_indices_vt = Vt.IntArray.FromNumpy(union_point_indices)
+    primary_offsets_vt = Vt.Vec3fArray.FromNumpy(aligned_primary_offsets)
+    existing_inbetweens = blendshape_object.GetInbetweens()
+    existing_inbetween_names = {
+        inbetween.GetAttr().GetBaseName() for inbetween in existing_inbetweens
+    }
+    needed_inbetweens = set(inbetween_weights.keys())
+    inbetweens_to_create = needed_inbetweens - existing_inbetween_names
+    inbetweens_to_remove = existing_inbetween_names - needed_inbetweens
+    inbetween_attrs_to_set: list[tuple[Usd.Attribute, Vt.Vec3fArray]] = []
+    for inbetween_attr_name in inbetweens_to_create:
+        inbetween = blendshape_object.CreateInbetween(inbetween_attr_name)
+        set_display_name_sparse(inbetween.GetAttr(), inbetween_display_names[inbetween_attr_name])
+        inbetween.SetWeight(inbetween_weights[inbetween_attr_name])
+        inbetween_attrs_to_set.append(
             (
-                (blendshape_object.GetOffsetsAttr(), offsets_vt),
-                (blendshape_object.GetPointIndicesAttr(), point_indices_vt),
+                inbetween.GetAttr(),
+                Vt.Vec3fArray.FromNumpy(inbetween_aligned_offsets[inbetween_attr_name]),
             )
         )
-        # TODO: remove inbetweens in existing composed stage
-        return blendshape_prim
-
-    union_point_indices = np.unique(np.concatenate(list(inbetween_point_indices.values())))
-    aligned_inbetween_offsets = {}
-    for inbetween_name in inbetween_weights:
-        offsets = inbetween_offsets[inbetween_name]
-        point_indices = inbetween_point_indices[inbetween_name]
-        aligned_offsets: np.ndarray[tuple[int, int], np.dtype[np.floating[_32Bit]]] = np.zeros(
-            (len(union_point_indices), 3), dtype=np.float32
+    set_attr_group_sparse(
+        chain(
+            (
+                (blendshape_object.GetPointIndicesAttr(), point_indices_vt),
+                (blendshape_object.GetOffsetsAttr(), primary_offsets_vt),
+            ),
+            inbetween_attrs_to_set,
         )
-        positions = np.searchsorted(union_point_indices, point_indices)
-        aligned_offsets[positions] = offsets
-        aligned_inbetween_offsets[inbetween_name] = aligned_offsets
-    # TODO: set the actual inbetweens
+    )
+    for inbetween_attr_name in inbetweens_to_remove:
+        inbetween = blendshape_object.GetInbetween(inbetween_attr_name)
+        inbetween.GetAttr().Block()
+        inbetween_normals = inbetween.GetNormalOffsetsAttr()
+        if inbetween_normals:
+            inbetween_normals.Block()
     return blendshape_prim
