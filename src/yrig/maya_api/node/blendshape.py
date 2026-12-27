@@ -1,6 +1,6 @@
 from yrig.maya_api.attribute import (
     ArrayAttribute,
-    BlendShapeInbetweenInfoAttribute,
+    BlendShapeInbetweenInfoGroupAttribute,
     BlendShapeInputTargetAttribute,
     BlendShapeTargetDirectoryAttribute,
     BooleanAttribute,
@@ -34,7 +34,7 @@ class BlendShapeNode(WeightGeometryFilterNode):
             f"{self.name}.deformationOrder", BlendShapeDeformationOrder
         )
         self.inbetween_info_group = ArrayAttribute(
-            f"{self.name}.inbetweenInfoGroup", BlendShapeInbetweenInfoAttribute
+            f"{self.name}.inbetweenInfoGroup", BlendShapeInbetweenInfoGroupAttribute
         )
         self.input_target = ArrayAttribute(
             f"{self.name}.inputTarget", BlendShapeInputTargetAttribute

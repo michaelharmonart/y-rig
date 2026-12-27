@@ -46,7 +46,7 @@ class BlendShapeInbetweenInfoGroupAttribute(Attribute):
     def __init__(self, attr_path: str) -> None:
         super().__init__(attr_path)
 
-        self.inbetween_info = BlendShapeInbetweenInfoAttribute(f"{attr_path}.inbetweenInfoGroup")
+        self.inbetween_info = ArrayAttribute(f"{attr_path}.inbetweenInfoGroup", BlendShapeInbetweenInfoAttribute)
 
 
 class BlendShapeInputTargetAttribute(Attribute):
