@@ -1,4 +1,5 @@
 from collections.abc import Collection, Iterable
+from typing import Any, Literal
 
 import numpy as np
 from maya.api.OpenMaya import (
@@ -12,6 +13,7 @@ from maya.api.OpenMaya import (
     MPoint,
     MPointArray,
 )
+from numpy._typing._nbit_base import _32Bit
 from pxr import Sdf, Usd, UsdSkel, Vt
 
 from yrig.deformer.blendshape.core import (
@@ -27,7 +29,7 @@ from yrig.maya_api.attribute import (
     BlendShapeInputTargetGroupAttribute,
     BlendShapeInputTargetItemAttribute,
 )
-from yrig.maya_api.enum import BlendShapePostDeformationOrder
+from yrig.maya_api.enum import BlendShapeInbetweenTargetType, BlendShapePostDeformationOrder
 from yrig.maya_api.node import BlendShapeNode
 from yrig.maya_api.utils import get_dag_path, get_plug
 from yrig.shape import get_component_mfn_and_type_of_shape
@@ -262,34 +264,93 @@ def _weight_to_item_index(weight: float) -> int:
     return round(weight * 1000 + 5000)
 
 
-def define_blendshape_prim_from_target_group(
-    stage: Usd.Stage,
-    path: Sdf.Path | str,
-    target_group: BlendShapeInputTargetGroupAttribute,
-) -> Usd.Prim:
-    item_indices = target_group.input_target_item.get_indices()
-    if 6000 not in item_indices:
-        raise RuntimeError("Malformed blendShape. No item at a weight of 1 (index 6000)")
-    if target_group.post_deformers_mode.get() != BlendShapePostDeformationOrder.NONE:
-        raise NotImplementedError(
-            "There is currently no support for converting tangent or transform space blendShape targets to standard deltas."
-        )
-    blendshape_object = UsdSkel.BlendShape.Define(stage, path)
-    blendshape_prim = blendshape_object.GetPrim()
-    main_item = target_group.input_target_item[6000]
-    deltas = main_item.input_points_target.get_numpy()[:, :3]
-    components_plug = get_plug(main_item.input_components_target)
+def _target_group_item_arrays(
+    target_item: BlendShapeInputTargetItemAttribute,
+) -> tuple[
+    np.ndarray[tuple[Any, Literal[4]], np.dtype[np.float64]],
+    np.ndarray[tuple[Any, Literal[1]], np.dtype[np.int32]],
+]:
+    deltas = target_item.input_points_target.get_numpy()[:, :3]
+    components_plug = get_plug(target_item.input_components_target)
     component_indices = get_component_indices(
         components_plug, mfn_component_type=MFnSingleIndexedComponent
     )
     component_indices_array = np.array(component_indices, np.int32)
     nonzero = np.any(np.abs(deltas) > ZERO_TOLERANCE, axis=1)
-    offsets = Vt.Vec3fArray.FromNumpy(deltas[nonzero])
-    point_indices = Vt.IntArray.FromNumpy(component_indices_array[nonzero])
-    set_attr_group_sparse(
-        (
-            (blendshape_object.GetOffsetsAttr(), offsets),
-            (blendshape_object.GetPointIndicesAttr(), point_indices),
+    offsets = deltas[nonzero]
+    point_indices = component_indices_array[nonzero]
+    return offsets, point_indices
+
+
+def define_blendshape_prim_from_target_group(
+    stage: Usd.Stage,
+    path: Sdf.Path | str,
+    blendshape: BlendShapeNode,
+    input_index: int,
+    target_group_index: int,
+) -> Usd.Prim:
+    target_group = blendshape.input_target[input_index].input_target_group[target_group_index]
+    item_indices = target_group.input_target_item.get_indices()
+    if 6000 not in item_indices:
+        raise RuntimeError("Malformed blendShape. No item at a weight of 1 (index 6000)")
+    if target_group.post_deformers_mode.get() != BlendShapePostDeformationOrder.NONE:
+        raise NotImplementedError(
+            "There is currently no support for converting tangent or transform space blendShape targets to standard deltas "
+            "(which are what the UsdSkel BlendShape schema stores them as)."
         )
-    )
+    blendshape_object = UsdSkel.BlendShape.Define(stage, path)
+    blendshape_prim = blendshape_object.GetPrim()
+    main_item = target_group.input_target_item[6000]
+    primary_offsets, primary_point_indices = _target_group_item_arrays(main_item)
+
+    inbetween_weights = {}
+    inbetween_offsets = {}
+    inbetween_point_indices = {}
+    for inbetween_index in item_indices:
+        if inbetween_index == 6000:
+            continue
+        inbetween_item = target_group.input_target_item[inbetween_index]
+        inbetween_weight = _item_index_to_weight(inbetween_index)
+        inbetween_info = blendshape.inbetween_info_group[target_group_index].inbetween_info[
+            inbetween_index
+        ]
+        inbetween_name = inbetween_info.inbetween_target_name.get()
+        if inbetween_info.inbetween_target_type.get() != BlendShapeInbetweenTargetType.ABSOLUTE:
+            raise NotImplementedError(
+                "There is currently no support for converting relative blendShape inbetween targets to absolute "
+                "(which are what the UsdSkel BlendShape schema stores them as)."
+            )
+        offsets, point_indices = _target_group_item_arrays(inbetween_item)
+        if not inbetween_name:
+            raise RuntimeError("Inbetweens must have a set name for USD serialization.")
+        if inbetween_name in inbetween_weights:
+            raise RuntimeError("Inbetweens must have unique names for USD serialization.")
+        inbetween_weights[inbetween_name] = inbetween_weight
+        inbetween_offsets[inbetween_name] = offsets
+        inbetween_point_indices[inbetween_name] = point_indices
+
+    if not inbetween_weights:
+        offsets_vt = Vt.Vec3fArray.FromNumpy(primary_offsets)
+        point_indices_vt = Vt.IntArray.FromNumpy(primary_point_indices)
+        set_attr_group_sparse(
+            (
+                (blendshape_object.GetOffsetsAttr(), offsets_vt),
+                (blendshape_object.GetPointIndicesAttr(), point_indices_vt),
+            )
+        )
+        # TODO: remove inbetweens in existing composed stage
+        return blendshape_prim
+
+    union_point_indices = np.unique(np.concatenate(list(inbetween_point_indices.values())))
+    aligned_inbetween_offsets = {}
+    for inbetween_name in inbetween_weights:
+        offsets = inbetween_offsets[inbetween_name]
+        point_indices = inbetween_point_indices[inbetween_name]
+        aligned_offsets: np.ndarray[tuple[int, int], np.dtype[np.floating[_32Bit]]] = np.zeros(
+            (len(union_point_indices), 3), dtype=np.float32
+        )
+        positions = np.searchsorted(union_point_indices, point_indices)
+        aligned_offsets[positions] = offsets
+        aligned_inbetween_offsets[inbetween_name] = aligned_offsets
+    # TODO: set the actual inbetweens
     return blendshape_prim
