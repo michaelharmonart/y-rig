@@ -1,15 +1,18 @@
 from collections.abc import Collection, Iterable
 
+import numpy as np
 from maya.api.OpenMaya import (
     MDagPath,
     MFnComponent,
     MFnComponentListData,
     MFnPointArrayData,
+    MFnSingleIndexedComponent,
     MObject,
     MPlug,
     MPoint,
     MPointArray,
 )
+from pxr import Sdf, Usd, UsdSkel, Vt
 
 from yrig.deformer.blendshape.core import (
     get_blendshape_input_shape,
@@ -24,9 +27,11 @@ from yrig.maya_api.attribute import (
     BlendShapeInputTargetGroupAttribute,
     BlendShapeInputTargetItemAttribute,
 )
+from yrig.maya_api.enum import BlendShapePostDeformationOrder
 from yrig.maya_api.node import BlendShapeNode
 from yrig.maya_api.utils import get_dag_path, get_plug
 from yrig.shape import get_component_mfn_and_type_of_shape
+from yrig.usd.author import set_attr_group_sparse
 
 from .data import (
     BlendShapeData,
@@ -82,7 +87,7 @@ def get_blendshape_target_item_data(
         components_plug, get_component_mfn_and_type_of_shape(input_geometry)[0]
     )
 
-    points_plug = get_plug(target_item.input_points_target)
+    points_plug: MPlug = get_plug(target_item.input_points_target)
     points_mob: MObject = points_plug.asMObject()
     fn_points: MFnPointArrayData = MFnPointArrayData(points_mob)
     points_array: MPointArray = fn_points.array()
@@ -247,3 +252,44 @@ def get_blendshape_data(
         directory=directory_data,
         targets=target_data,
     )
+
+
+def _item_index_to_weight(index: int) -> float:
+    return (index - 5000) % 1000
+
+
+def _weight_to_item_index(weight: float) -> int:
+    return round(weight * 1000 + 5000)
+
+
+def define_blendshape_prim_from_target_group(
+    stage: Usd.Stage,
+    path: Sdf.Path | str,
+    target_group: BlendShapeInputTargetGroupAttribute,
+) -> Usd.Prim:
+    item_indices = target_group.input_target_item.get_indices()
+    if 6000 not in item_indices:
+        raise RuntimeError("Malformed blendShape. No item at a weight of 1 (index 6000)")
+    if target_group.post_deformers_mode.get() != BlendShapePostDeformationOrder.NONE:
+        raise NotImplementedError(
+            "There is currently no support for converting tangent or transform space blendShape targets to standard deltas."
+        )
+    blendshape_object = UsdSkel.BlendShape.Define(stage, path)
+    blendshape_prim = blendshape_object.GetPrim()
+    main_item = target_group.input_target_item[6000]
+    deltas = main_item.input_points_target.get_numpy()[:, :3]
+    components_plug = get_plug(main_item.input_components_target)
+    component_indices = get_component_indices(
+        components_plug, mfn_component_type=MFnSingleIndexedComponent
+    )
+    component_indices_array = np.array(component_indices, np.int32)
+    nonzero = np.any(np.abs(deltas) > ZERO_TOLERANCE, axis=1)
+    offsets = Vt.Vec3fArray.FromNumpy(deltas[nonzero])
+    point_indices = Vt.IntArray.FromNumpy(component_indices_array[nonzero])
+    set_attr_group_sparse(
+        (
+            (blendshape_object.GetOffsetsAttr(), offsets),
+            (blendshape_object.GetPointIndicesAttr(), point_indices),
+        )
+    )
+    return blendshape_prim
