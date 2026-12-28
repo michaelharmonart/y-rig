@@ -4,8 +4,9 @@ import logging
 from collections import deque
 from contextlib import contextmanager
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
+import numpy as np
 from maya.api.OpenMaya import (
     MDagPath,
     MFnComponent,
@@ -16,8 +17,10 @@ from maya.api.OpenMaya import (
     MPoint,
     MPointArray,
 )
+from pxr import Usd, UsdSkel
 
 from yrig.deformer.blendshape.core import get_blendshape_input_shape
+from yrig.maya_api.enum import BlendShapePostDeformationOrder
 from yrig.maya_api.node import BlendShapeNode
 from yrig.maya_api.utils import get_dag_path, get_plug, set_point_array
 from yrig.shape import get_component_mfn_and_type_of_shape
@@ -511,3 +514,48 @@ def apply_blendshape_data(
             target_groups_to_skip=already_added_targets,
             existing_policy=existing_policy,
         )
+
+
+def _apply_target_group_item_from_arrays(
+    target_item: BlendShapeInputTargetItemAttribute,
+    offsets: np.ndarray[tuple[int, Literal[3]], np.dtype[np.float64]],
+    point_indices: np.ndarray[tuple[int, Literal[1]], np.dtype[np.int32]],
+    input_geometry: MDagPath,
+) -> None:
+    deltas: np.ndarray[tuple[int, Literal[4]], np.dtype[np.float64]] = np.empty(
+        (offsets.shape[0], 4), dtype=offsets.dtype
+    )  # type: ignore
+    deltas[:, :3] = offsets
+    deltas[:, 3] = 1
+    target_item.input_points_target.set_numpy(deltas)
+
+    component_mfn, component_type = get_component_mfn_and_type_of_shape(input_geometry)
+    component_plug = get_plug(target_item.input_components_target)
+    non_empty_components: np.ndarray[tuple[int, Literal[1]], np.dtype[np.int32]] = (
+        point_indices if len(point_indices) > 0 else np.array([(0,)], dtype=np.int32)
+    )  # Maya crashes if there are NO components
+    non_empty_deltas: np.ndarray[tuple[int, Literal[4]], np.dtype[np.float64]] = (
+        deltas if len(deltas) > 0 else np.array([(0, 0, 0, 1)], dtype=np.float64)
+    )  # Maya crashes if there are NO points
+
+
+def apply_blendshape_target_group_from_prim(
+    prim: Usd.Prim,
+    blendshape: BlendShapeNode,
+    input_geometry: MDagPath,
+    input_target_index: int,
+    target_group_index: int,
+    set_weight_to_zero: bool = False,
+) -> None:
+    target_group_name = prim.GetDisplayName() or prim.GetName()
+    if blendshape.weight[target_group_index].get_alias() != target_group_name:
+        blendshape.weight[target_group_index].set_alias(target_group_name)
+    if set_weight_to_zero and blendshape.weight[target_group_index].is_settable():
+        blendshape.weight[target_group_index].set(0)
+    target_group = blendshape.input_target[input_target_index].input_target_group[
+        target_group_index
+    ]
+    target_group.post_deformers_mode.set(BlendShapePostDeformationOrder.NONE)
+    blendshape_object = UsdSkel.BlendShape(prim)
+    inbetweens = blendshape_object.GetInbetweens()
+    pass

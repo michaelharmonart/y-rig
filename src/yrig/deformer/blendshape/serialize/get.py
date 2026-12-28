@@ -8,7 +8,6 @@ from maya.api.OpenMaya import (
     MFnComponent,
     MFnComponentListData,
     MFnPointArrayData,
-    MFnSingleIndexedComponent,
     MObject,
     MPlug,
     MPoint,
@@ -23,6 +22,7 @@ from yrig.deformer.blendshape.target import (
     get_existing_target_group_indices,
     get_target_index_to_name_map,
     resolve_target_index,
+    target_item_index_to_weight,
 )
 from yrig.maya_api.attribute import (
     BlendShapeInputTargetAttribute,
@@ -256,37 +256,33 @@ def get_blendshape_data(
     )
 
 
-def _item_index_to_weight(index: int) -> float:
-    return (index - 5000) / 1000
-
-
-def _weight_to_item_index(weight: float) -> int:
-    return round(weight * 1000 + 5000)
-
-
 def _target_group_item_arrays(
     target_item: BlendShapeInputTargetItemAttribute,
 ) -> tuple[
     np.ndarray[tuple[int, Literal[3]], np.dtype[np.float64]],
-    np.ndarray[tuple[int, Literal[1]], np.dtype[np.int32]],
+    np.ndarray[tuple[int], np.dtype[np.int32]],
 ]:
     deltas = target_item.input_points_target.get_numpy()[:, :3]
-    components_plug = get_plug(target_item.input_components_target)
-    component_indices = get_component_indices(
-        components_plug, mfn_component_type=MFnSingleIndexedComponent
-    )
-    component_indices_array = np.array(component_indices, np.int32)
+    components_attr = target_item.input_components_target
+    component_indices_arrays, component_types = components_attr.get_numpy()
+    if len(component_types) != 1:
+        raise RuntimeError(
+            f"Malformed blendShape data: {components_attr} had more than one type of component: {component_types}."
+        )
+    component_indices_array = component_indices_arrays[0]
+    if component_indices_array.shape[1] != 1:
+        raise NotImplementedError("USD blendShape export requires single-indexed components")
     nonzero = np.any(np.abs(deltas) > ZERO_TOLERANCE, axis=1)
     offsets = deltas[nonzero]
-    point_indices = component_indices_array[nonzero]
+    point_indices = component_indices_array[nonzero, 0]
     return offsets, point_indices
 
 
 def _align_offsets(
-    point_indices_arrays: Sequence[np.ndarray[tuple[int, Literal[1]], np.dtype[np.int32]]],
+    point_indices_arrays: Sequence[np.ndarray[tuple[int], np.dtype[np.int32]]],
     offsets_arrays: Sequence[np.ndarray[tuple[int, Literal[3]], np.dtype[np.float64]]],
 ) -> tuple[
-    np.ndarray[tuple[int, Literal[1]], np.dtype[np.int32]],
+    np.ndarray[tuple[int], np.dtype[np.int32]],
     list[np.ndarray[tuple[int, Literal[3]], np.dtype[np.float32]]],
 ]:
     union_point_indices = np.unique(np.concatenate(point_indices_arrays))
@@ -331,7 +327,7 @@ def define_blendshape_prim_from_target_group(
         if inbetween_index == 6000:
             continue
         inbetween_item = target_group.input_target_item[inbetween_index]
-        inbetween_weight = _item_index_to_weight(inbetween_index)
+        inbetween_weight = target_item_index_to_weight(inbetween_index)
         inbetween_info = blendshape.inbetween_info_group[target_group_index].inbetween_info[
             inbetween_index
         ]

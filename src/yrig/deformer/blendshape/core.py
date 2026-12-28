@@ -135,3 +135,5 @@ def add_blendshape_target(
     target_attr.set(1)
     parent_directory.child_indices.set([*original_child_indices, target_group_index])
     return target_group_index
+
+
