@@ -16,15 +16,8 @@ lint = [
     "types-usd>=24.5.2",
 ]
 debug = ["debugpy>=1.8.19"]
-
-[[dependency-groups.dev]]
-include-group = "lint"
-
-[[dependency-groups.dev]]
-include-group = "debug"
-
-[[dependency-groups.maya]]
-include-group = "debug"
+dev = [{ include-group = "lint" }, { include-group = "debug" }]
+maya = [{ include-group = "debug" }]
 
 [tool.ruff]
 line-length = 100
