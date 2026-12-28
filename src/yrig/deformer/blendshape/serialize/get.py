@@ -1,6 +1,6 @@
 from collections.abc import Collection, Iterable, Sequence
 from itertools import chain
-from typing import Any, Literal
+from typing import Literal
 
 import numpy as np
 from maya.api.OpenMaya import (
@@ -267,8 +267,8 @@ def _weight_to_item_index(weight: float) -> int:
 def _target_group_item_arrays(
     target_item: BlendShapeInputTargetItemAttribute,
 ) -> tuple[
-    np.ndarray[tuple[Any, Literal[3]], np.dtype[np.float64]],
-    np.ndarray[tuple[Any, Literal[1]], np.dtype[np.int32]],
+    np.ndarray[tuple[int, Literal[3]], np.dtype[np.float64]],
+    np.ndarray[tuple[int, Literal[1]], np.dtype[np.int32]],
 ]:
     deltas = target_item.input_points_target.get_numpy()[:, :3]
     components_plug = get_plug(target_item.input_components_target)
@@ -283,17 +283,17 @@ def _target_group_item_arrays(
 
 
 def _align_offsets(
-    point_indices_arrays: Sequence[np.ndarray[tuple[Any, Literal[1]], np.dtype[np.int32]]],
-    offsets_arrays: Sequence[np.ndarray[tuple[Any, Literal[3]], np.dtype[np.float64]]],
+    point_indices_arrays: Sequence[np.ndarray[tuple[int, Literal[1]], np.dtype[np.int32]]],
+    offsets_arrays: Sequence[np.ndarray[tuple[int, Literal[3]], np.dtype[np.float64]]],
 ) -> tuple[
-    np.ndarray[tuple[Any, Literal[1]], np.dtype[np.int32]],
-    list[np.ndarray[tuple[Any, Literal[3]], np.dtype[np.float32]]],
+    np.ndarray[tuple[int, Literal[1]], np.dtype[np.int32]],
+    list[np.ndarray[tuple[int, Literal[3]], np.dtype[np.float32]]],
 ]:
     union_point_indices = np.unique(np.concatenate(point_indices_arrays))
 
-    aligned_offsets_arrays: list[np.ndarray[tuple[Any, Literal[3]], np.dtype[np.float32]]] = []
+    aligned_offsets_arrays: list[np.ndarray[tuple[int, Literal[3]], np.dtype[np.float32]]] = []
     for point_indices, offsets in zip(point_indices_arrays, offsets_arrays, strict=True):
-        aligned_offsets: np.ndarray[tuple[Any, Literal[3]], np.dtype[np.float32]] = np.zeros(
+        aligned_offsets: np.ndarray[tuple[int, Literal[3]], np.dtype[np.float32]] = np.zeros(  # type: ignore
             (len(union_point_indices), 3), dtype=np.float32
         )
         positions = np.searchsorted(union_point_indices, point_indices)
