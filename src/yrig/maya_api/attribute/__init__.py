@@ -23,9 +23,7 @@ from .core import (
     Attribute,
     BooleanAttribute,
     ColorAttribute,
-    ComponentListAttribute,
     DoubleAngleAttribute,
-    DoubleArrayAttribute,
     DoubleAttribute,
     DoubleLinearAttribute,
     EnumAttribute,
@@ -33,22 +31,18 @@ from .core import (
     FloatAttribute,
     FunctionAttribute,
     GeometryAttribute,
-    Int32ArrayAttribute,
     IntegerAttribute,
     Long3Attribute,
     LongAttribute,
-    MatrixArrayAttribute,
     MatrixAttribute,
     MessageAttribute,
     NumericAttribute,
     NurbsCurveAttribute,
     NurbsSurfaceAttribute,
-    PointArrayAttribute,
     QuatAttribute,
     ScalarAttribute,
     StringAttribute,
     TimeAttribute,
-    UInt64ArrayAttribute,
     Vector2Attribute,
     Vector3Attribute,
     Vector4Attribute,
@@ -64,6 +58,14 @@ from .pose_interpolator import (
     PoseInterpolatorPoseAttribute,
 )
 from .skincluster import SkinClusterInfluenceColor
+from .value_array import (
+    ComponentListAttribute,
+    DoubleArrayAttribute,
+    Int32ArrayAttribute,
+    MatrixArrayAttribute,
+    PointArrayAttribute,
+    UInt64ArrayAttribute,
+)
 
 __all__ = [
     "AimMatrixAxisAttribute",

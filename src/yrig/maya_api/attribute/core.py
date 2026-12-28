@@ -1,21 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from ctypes import memmove
 from enum import IntEnum
 from typing import (
     TYPE_CHECKING,
     Any,
-    ClassVar,
     Generic,
-    Literal,
     Self,
     TypeAlias,
     TypeVar,
 )
 
-import numpy as np
-from maya import OpenMaya as om
 from maya import cmds
 from maya.api.OpenMaya import MMatrix
 
@@ -213,91 +208,6 @@ class ArrayAttribute(Attribute, Iterable[AttributeType], Generic[AttributeType])
         """Remove all existing elements from this array."""
         for index in self.get_indices():
             cmds.removeMultiInstance(f"{self.attr_path}[{index}]", b=break_connections)
-
-
-class ValueArrayAttribute(Attribute[Sequence[T]], Generic[T]):
-    """A Maya typed array attribute."""
-
-    maya_type: ClassVar[str]
-
-    def get(self) -> list[T]:
-        return cmds.getAttr(self.attr_path) or []
-
-    def set(self, value: Sequence[T]) -> None:
-        cmds.setAttr(
-            self.attr_path,
-            list(value),  # type: ignore
-            type=self.maya_type,
-        )
-
-
-class DoubleArrayAttribute(ValueArrayAttribute[float]):
-    maya_type = "doubleArray"
-
-
-class Int32ArrayAttribute(ValueArrayAttribute[int]):
-    maya_type = "Int32Array"
-
-
-class UInt64ArrayAttribute(ValueArrayAttribute[int]):
-    maya_type = "uInt32Array"
-
-
-class PointArrayAttribute(ValueArrayAttribute[tuple[float, float, float]]):
-    maya_type = "pointArray"
-
-    def get_numpy(self) -> np.ndarray[tuple[Any, Literal[4]], np.dtype[np.float64]]:
-        selection = om.MSelectionList()
-        selection.add(self.attr_path)
-        plug = om.MPlug()
-        selection.getPlug(0, plug)
-
-        point_data = plug.asMObject()
-        fn_points = om.MFnPointArrayData(point_data)
-        points = fn_points.array()
-        count = points.length()
-        result = np.empty((count, 4), dtype=np.float64)
-
-        if count:
-            util = om.MScriptUtil(om.MDoubleArray(count * 4, 0.0))
-            ptr = util.asDouble4Ptr()
-
-            points.get(ptr)
-            memmove(result.ctypes.data, int(ptr), result.nbytes)
-
-        return result
-
-    def set_numpy(self, array: np.ndarray[tuple[Any, Literal[4]], np.dtype[np.float64]]) -> None:
-        data = np.ascontiguousarray(array, dtype=np.float64)
-        if data.ndim != 2 or data.shape[1] != 4:
-            raise ValueError(f"Expected point array with shape (N, 4), got {data.shape}")
-
-        selection = om.MSelectionList()
-        selection.add(self.attr_path)
-        plug = om.MPlug()
-        selection.getPlug(0, plug)
-
-        count = data.shape[0]
-        if count:
-            util = om.MScriptUtil(om.MDoubleArray(data.size, 0.0))
-            ptr = util.asDouble4Ptr()
-
-            memmove(int(ptr), data.ctypes.data, data.nbytes)
-            maya_points = om.MPointArray(ptr, count)
-        else:
-            maya_points = om.MPointArray()
-
-        fn_data = om.MFnPointArrayData()
-        point_data = fn_data.create(maya_points)
-        plug.setMObject(point_data)
-
-
-class ComponentListAttribute(ValueArrayAttribute[str]):
-    maya_type = "componentList"
-
-
-class MatrixArrayAttribute(ValueArrayAttribute):
-    maya_type = "matrixArray"
 
 
 class BooleanAttribute(Attribute[bool]):

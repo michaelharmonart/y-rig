@@ -8,19 +8,21 @@ from .core import (
     ArrayAttribute,
     Attribute,
     BooleanAttribute,
-    ComponentListAttribute,
     EnumAttribute,
     GeometryAttribute,
-    Int32ArrayAttribute,
     IntegerAttribute,
     LongAttribute,
-    MatrixArrayAttribute,
     MatrixAttribute,
-    PointArrayAttribute,
     ScalarAttribute,
     StringAttribute,
     Vector2Attribute,
     Vector3Attribute,
+)
+from .value_array import (
+    ComponentListAttribute,
+    Int32ArrayAttribute,
+    MatrixArrayAttribute,
+    PointArrayAttribute,
 )
 
 

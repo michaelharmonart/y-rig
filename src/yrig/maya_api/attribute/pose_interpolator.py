@@ -9,16 +9,15 @@ from .core import (
     ArrayAttribute,
     Attribute,
     BooleanAttribute,
-    DoubleArrayAttribute,
     EnumAttribute,
     EulerRotationAttribute,
     FloatAttribute,
     GenericAttribute,
-    Int32ArrayAttribute,
     LongAttribute,
     MatrixAttribute,
     StringAttribute,
 )
+from .value_array import DoubleArrayAttribute, Int32ArrayAttribute
 
 
 class PoseInterpolatorDirectoryAttribute(Attribute):
