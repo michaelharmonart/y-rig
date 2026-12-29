@@ -1,7 +1,14 @@
 from pathlib import PurePosixPath
 
 from maya import cmds
-from maya.api.OpenMaya import MDagPath, MFn
+from maya.api.OpenMaya import (
+    MDagPath,
+    MFn,
+    MFnDependencyNode,
+    MFnMesh,
+    MFnNurbsCurve,
+    MFnNurbsSurface,
+)
 from maya.api.OpenMayaAnim import MFnGeometryFilter
 
 from yrig.maya_api.node import BlendShapeNode, ShapeEditorManagerNode
@@ -84,6 +91,23 @@ def get_blendshape_input_shape(
     return shape_path.partialPathName()
 
 
+def get_shape_mfn_and_om_component_type_of_blendshape_input(
+    shape_dag_path: MDagPath,
+) -> tuple[type[MFnMesh | MFnNurbsCurve | MFnNurbsSurface | MFnDependencyNode], int]:
+    if shape_dag_path.hasFn(MFn.kMesh):
+        return MFnMesh, MFn.kMeshVertComponent
+    if shape_dag_path.hasFn(MFn.kNurbsCurve):
+        return MFnNurbsCurve, MFn.kCurveCVComponent
+    if shape_dag_path.hasFn(MFn.kNurbsSurface):
+        return MFnNurbsSurface, MFn.kSurfaceCVComponent
+    if shape_dag_path.hasFn(MFn.kLattice):
+        return MFnDependencyNode, MFn.kLatticeComponent
+    else:
+        raise TypeError(
+            f"Unsupported blendShape input shape type: {shape_dag_path.node().apiTypeStr}"
+        )
+
+
 def connect_to_psd_network(
     blendshape: str | BlendShapeNode, psd_network: str, create_missing: bool = True
 ) -> tuple[str, list[str]]:
@@ -135,5 +159,3 @@ def add_blendshape_target(
     target_attr.set(1)
     parent_directory.child_indices.set([*original_child_indices, target_group_index])
     return target_group_index
-
-

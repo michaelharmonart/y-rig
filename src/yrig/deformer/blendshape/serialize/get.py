@@ -7,6 +7,7 @@ from typing import Literal
 import numpy as np
 from maya.api.OpenMaya import (
     MDagPath,
+    MFn,
     MFnComponent,
     MFnComponentListData,
     MFnPointArrayData,
@@ -15,10 +16,12 @@ from maya.api.OpenMaya import (
     MPoint,
     MPointArray,
 )
+from maya.OpenMaya import MFnNurbsSurface
 from pxr import Sdf, Tf, Usd, UsdSkel, Vt
 
 from yrig.deformer.blendshape.core import (
     get_blendshape_input_shape,
+    get_shape_mfn_and_om_component_type_of_blendshape_input,
 )
 from yrig.deformer.blendshape.target import (
     get_existing_target_group_indices,
@@ -35,7 +38,12 @@ from yrig.maya_api.enum import BlendShapeInbetweenTargetType, BlendShapePostDefo
 from yrig.maya_api.node import BlendShapeNode
 from yrig.maya_api.utils import get_dag_path, get_plug
 from yrig.shape import get_component_mfn_and_type_of_shape
-from yrig.usd.author import define_prim, set_attr_group_sparse, set_display_name_sparse
+from yrig.usd.author import (
+    deactivate_missing_children,
+    define_prim,
+    set_attr_group_sparse,
+    set_display_name_sparse,
+)
 
 from .data import (
     BlendShapeData,
@@ -258,25 +266,57 @@ def get_blendshape_data(
     )
 
 
+def _component_array_to_point_indices(
+    component_array: np.ndarray[tuple[int, Literal[1, 2, 3]], np.dtype[np.int32]],
+    component_type: int,
+    input_geometry: MDagPath,
+) -> np.ndarray[tuple[int], np.dtype[np.int32]]:
+    mfn_type, input_type = get_shape_mfn_and_om_component_type_of_blendshape_input(input_geometry)
+    if component_type != input_type:
+        raise RuntimeError(f"Shape was the type {input_type}, but components were {component_type}")
+    if component_type in {MFn.kMeshVertComponent, MFn.kCurveKnotComponent}:
+        return component_array[:, 0]  # Single indexed components need no translating
+    elif component_type == MFn.kSurfaceCVComponent:
+        mfn: MFnNurbsSurface = mfn_type(input_geometry)
+        num_u: int = mfn.numCVsInU  # type: ignore
+        flat_indices = (
+            component_array[:, 0] + num_u * component_array[:, 1]
+        )  # USD NURBS patches U varies fastest (see MayaUSD plugin nurbsSurfaceWriter.cpp)
+        return flat_indices
+    elif component_type == MFn.kLatticeComponent:
+        mfn = mfn_type(input_geometry.node())
+        num_s = mfn.findPlug("sDivisions", False).asInt()
+        num_t = mfn.findPlug("tDivisions", False).asInt()
+        flat_indices = component_array[:, 0] + num_s * (
+            component_array[:, 1] + num_t * component_array[:, 2]
+        )  # USD has no concept of lattices, so we're free to order these however we want.
+        return flat_indices
+    else:
+        raise RuntimeError(f"Invalid component type for blendShape: {component_type}")
+
+
 def _target_group_item_arrays(
     target_item: BlendShapeInputTargetItemAttribute,
+    input_geometry: MDagPath,
 ) -> tuple[
     np.ndarray[tuple[int, Literal[3]], np.dtype[np.float64]],
     np.ndarray[tuple[int], np.dtype[np.int32]],
 ]:
     deltas = target_item.input_points_target.get_numpy()[:, :3]
     components_attr = target_item.input_components_target
-    component_indices_arrays, component_types = components_attr.get_numpy()
+    component_arrays, component_types = components_attr.get_numpy()
     if len(component_types) != 1:
         raise RuntimeError(
             f"Malformed blendShape data: {components_attr} had more than one type of component: {component_types}."
         )
-    component_indices_array = component_indices_arrays[0]
-    if component_indices_array.shape[1] != 1:
-        raise NotImplementedError("USD blendShape export requires single-indexed components")
+    components_array = component_arrays[0]
+    component_type = component_types[0]
+    component_indices_array = _component_array_to_point_indices(
+        components_array, component_type, input_geometry
+    )
     nonzero = np.any(np.abs(deltas) > ZERO_TOLERANCE, axis=1)
     offsets = deltas[nonzero]
-    point_indices = component_indices_array[nonzero, 0]
+    point_indices = component_indices_array[nonzero]
     return offsets, point_indices
 
 
@@ -307,6 +347,10 @@ def define_blendshape_prim_from_target_group(
     input_index: int,
     target_group_index: int,
 ) -> Usd.Prim:
+    input_geometry_node = get_blendshape_input_shape(blendshape, input_index)
+    if input_geometry_node is None:
+        raise RuntimeError(f"No input geometry connected to target {input_index}.")
+    input_geometry = get_dag_path(input_geometry_node)
     target_group = blendshape.input_target[input_index].input_target_group[target_group_index]
     item_indices = target_group.input_target_item.get_indices()
     if 6000 not in item_indices:
@@ -319,7 +363,7 @@ def define_blendshape_prim_from_target_group(
     blendshape_object = UsdSkel.BlendShape.Define(stage, path)
     blendshape_prim = blendshape_object.GetPrim()
     main_item = target_group.input_target_item[6000]
-    primary_offsets, primary_point_indices = _target_group_item_arrays(main_item)
+    primary_offsets, primary_point_indices = _target_group_item_arrays(main_item, input_geometry)
 
     inbetween_display_names = {}
     inbetween_weights = {}
@@ -340,7 +384,7 @@ def define_blendshape_prim_from_target_group(
                 "There is currently no support for converting relative blendShape inbetween targets to absolute "
                 "(which are what the UsdSkel BlendShape schema stores them as)."
             )
-        offsets, point_indices = _target_group_item_arrays(inbetween_item)
+        offsets, point_indices = _target_group_item_arrays(inbetween_item, input_geometry)
         if not inbetween_attr_name:
             raise RuntimeError("Inbetweens must have a set name for USD serialization.")
         if inbetween_attr_name in inbetween_weights:
@@ -434,9 +478,8 @@ def define_prim_from_blendshape_target_group_directory(
 ) -> Usd.Prim | None:
     if not should_export(path, include):
         return None
-    exported_child = False
     directory = blendshape.target_directory[directory_index]
-
+    child_prims = []
     for child_index in directory.child_indices.get():
         if child_index < 0:
             child_directory = blendshape.target_directory[-child_index]
@@ -445,7 +488,6 @@ def define_prim_from_blendshape_target_group_directory(
             name = blendshape.weight[child_index].get_alias() or f"target_{child_index}"
 
         child_path = path.AppendChild(Tf.MakeValidIdentifier(name))
-
         if child_index < 0:
             child_prim = define_prim_from_blendshape_target_group_directory(
                 stage,
@@ -456,20 +498,23 @@ def define_prim_from_blendshape_target_group_directory(
                 include,
             )
             if child_prim is not None:
-                exported_child = True
+                child_prims.append(child_prim)
         elif should_export(child_path, include):
-            define_blendshape_prim_from_target_group(
+            child_prim = define_blendshape_prim_from_target_group(
                 stage,
                 child_path,
                 blendshape,
                 input_index,
                 child_index,
             )
-            exported_child = True
-    if not exported_child:
-        return None
+            child_prims.append(child_prim)
     resolved_directory_name = (
         directory.directory_name.get() if directory_name is None else directory_name
     )
-    directory_prim = _define_blendshape_directory_prim(stage, path, resolved_directory_name)
-    return directory_prim
+    if child_prims:
+        directory_prim = _define_blendshape_directory_prim(stage, path, resolved_directory_name)
+    else:
+        directory_prim = stage.GetPrimAtPath(path)
+    if directory_prim:
+        deactivate_missing_children(directory_prim, [prim.GetName() for prim in child_prims])
+    return directory_prim if child_prims else None

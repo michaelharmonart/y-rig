@@ -10,10 +10,11 @@ import numpy as np
 from maya import cmds
 from maya.api.OpenMaya import (
     MDagPath,
+    MFn,
     MFnComponent,
     MFnComponentListData,
     MFnDoubleIndexedComponent,
-    MFnSingleIndexedComponent,
+    MFnNurbsSurface,
     MObject,
     MPlug,
     MPoint,
@@ -22,7 +23,10 @@ from maya.api.OpenMaya import (
 from pxr import Usd, UsdSkel, Vt
 from pxr.Vt import Vec3fArray
 
-from yrig.deformer.blendshape.core import get_blendshape_input_shape
+from yrig.deformer.blendshape.core import (
+    get_blendshape_input_shape,
+    get_shape_mfn_and_om_component_type_of_blendshape_input,
+)
 from yrig.deformer.blendshape.target import weight_to_target_item_index
 from yrig.maya_api.attribute import BlendShapeInbetweenInfoAttribute
 from yrig.maya_api.enum import BlendShapeInbetweenTargetType, BlendShapePostDeformationOrder
@@ -518,6 +522,39 @@ def apply_blendshape_data(
         )
 
 
+def _point_indices_to_component_array(
+    point_indices: np.ndarray[tuple[int], np.dtype[np.integer]],
+    input_geometry: MDagPath,
+) -> tuple[np.ndarray[tuple[int, Literal[1, 2, 3]], np.dtype[np.integer]], int]:
+    mfn_type, input_type = get_shape_mfn_and_om_component_type_of_blendshape_input(input_geometry)
+    if input_type in {MFn.kMeshVertComponent, MFn.kCurveKnotComponent}:
+        return point_indices[:, np.newaxis], input_type
+    elif input_type == MFn.kSurfaceCVComponent:
+        mfn: MFnNurbsSurface = mfn_type(input_geometry)
+        num_u: int = mfn.numCVsInU
+        components = np.column_stack(
+            (
+                point_indices % num_u,
+                point_indices // num_u,
+            )
+        )
+        return components, input_type
+    elif input_type == MFn.kLatticeComponent:
+        mfn = mfn_type(input_geometry.node())
+        num_s = mfn.findPlug("sDivisions", False).asInt()
+        num_t = mfn.findPlug("tDivisions", False).asInt()
+        components = np.column_stack(
+            (
+                point_indices % num_s,
+                (point_indices // num_s) % num_t,
+                point_indices // (num_s * num_t),
+            )
+        )
+        return components, input_type
+    else:
+        raise RuntimeError(f"Invalid component type for blendShape: {input_type}")
+
+
 def _apply_target_group_item_from_arrays(
     target_item: BlendShapeInputTargetItemAttribute,
     offsets: np.ndarray[tuple[int, Literal[3]], np.dtype[np.floating]],
@@ -530,14 +567,17 @@ def _apply_target_group_item_from_arrays(
     deltas[:, :3] = offsets
     deltas[:, 3] = 1
 
-    component_mfn, component_type = get_component_mfn_and_type_of_shape(input_geometry)
-    non_empty_components: np.ndarray[tuple[int, Literal[1]], np.dtype[np.integer]] = (
-        point_indices[:, np.newaxis] if len(point_indices) > 0 else np.array([(0,)], dtype=np.int32)
+    non_empty_point_indices: np.ndarray[tuple[int], np.dtype[np.integer]] = (
+        point_indices if len(point_indices) > 0 else np.array([0], dtype=np.int32)
     )  # Maya crashes if there are NO components
     non_empty_deltas: np.ndarray[tuple[int, Literal[4]], np.dtype[np.float64]] = (
         deltas if len(deltas) > 0 else np.array([(0, 0, 0, 1)], dtype=np.float64)
     )  # Maya crashes if there are NO points
-    if component_mfn == MFnSingleIndexedComponent:
+
+    non_empty_components, component_type = _point_indices_to_component_array(
+        non_empty_point_indices, input_geometry
+    )
+    if component_type in {MFn.kMeshVertComponent, MFn.kCurveKnotComponent}:
         indices = non_empty_components[:, 0]
         order = np.argsort(indices)
         sorted_indices = indices[order]
