@@ -556,6 +556,7 @@ def _apply_target_group_item_from_arrays(
 
 
 def _set_inbetween_interpolation_curve(inbetween_info: BlendShapeInbetweenInfoAttribute) -> None:
+    # Maya will crash when creating new inbetweens if the interpolation curve isn't set.
     curve_points = (0.0, 0.0, 0.2, 0.2, 0.5, 0.5, 1.0, 1.0)
     cmds.setAttr(
         f"{inbetween_info.interpolation_curve}[0:3]",
@@ -629,3 +630,69 @@ def apply_blendshape_target_group_from_prim(
         inbetween_info.inbetween_target_name.set(inbetween_name)
         inbetween_info.inbetween_target_type.set(BlendShapeInbetweenTargetType.ABSOLUTE)
         _set_inbetween_interpolation_curve(inbetween_info)
+
+
+def add_target_group_from_prim(
+    prim: Usd.Prim,
+    blendshape: BlendShapeNode,
+    input_target_index: int,
+    parent_directory_index: int = 0,
+) -> int:
+    """Add target group to blendshape and apply data. Returns the index at which the target was added."""
+    target_group_index = blendshape.weight.next_available_index()
+    parent_directory = blendshape.target_directory[parent_directory_index]
+    original_child_indices = parent_directory.child_indices.get()
+    input_geometry_node = get_blendshape_input_shape(blendshape, input_target_index)
+    if input_geometry_node is None:
+        raise RuntimeError(f"{blendshape.input[input_target_index]} had no input geometry.")
+    input_geometry = get_dag_path(input_geometry_node)
+    with preserve_root_target_directory(blendshape):
+        apply_blendshape_target_group_from_prim(
+            prim,
+            blendshape,
+            input_geometry,
+            input_target_index,
+            target_group_index,
+            set_weight_to_zero=True,
+        )
+    parent_directory.child_indices.set([*original_child_indices, target_group_index])
+    return target_group_index
+
+
+def add_or_apply_target_group_from_prim(
+    prim: Usd.Prim,
+    blendshape: BlendShapeNode,
+    input_target_index: int,
+    parent_directory_index: int,
+) -> int:
+    """Add a target group, or update an existing target with the same name."""
+    target_group_name = prim.GetDisplayName() or prim.GetName()
+    existing_index = find_child_blendshape_target(
+        blendshape, parent_directory_index, target_group_name
+    )
+    if existing_index is not None:
+        input_geometry_node = get_blendshape_input_shape(blendshape, input_target_index)
+        if input_geometry_node is None:
+            raise RuntimeError(f"No input geometry connected to target {input_target_index}.")
+        input_geometry = get_dag_path(input_geometry_node)
+        target_group = blendshape.input_target[input_target_index].input_target_group[
+            existing_index
+        ]
+        with preserve_root_target_directory(blendshape):
+            target_group.input_target_item.clear()
+            apply_blendshape_target_group_from_prim(
+                prim,
+                blendshape,
+                input_geometry,
+                input_target_index,
+                existing_index,
+            )
+
+        return existing_index
+
+    return add_target_group_from_prim(
+        prim,
+        blendshape,
+        input_target_index,
+        parent_directory_index,
+    )
