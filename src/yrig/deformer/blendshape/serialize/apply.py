@@ -32,7 +32,6 @@ from yrig.shape import get_component_mfn_and_type_of_shape
 
 from .data import (
     BlendShapeData,
-    BlendShapeTargetDirectory,
     BlendShapeTargetGroupData,
     BlendShapeTargetItemData,
     get_target_group_indices_map,
@@ -189,14 +188,12 @@ def add_target_group(
     return target_group_index
 
 
-def add_target_directory(
-    blendshape: BlendShapeNode, data: BlendShapeTargetDirectory, parent_directory_index: int
-) -> int:
+def add_target_directory(blendshape: BlendShapeNode, name: str, parent_directory_index: int) -> int:
     """Add target directory to blendshape and apply data. Returns the index at which the target directory was added."""
     target_directory_index = blendshape.target_directory.next_available_index()
     target_directory = blendshape.target_directory[target_directory_index]
 
-    target_directory.directory_name.set(data.name)
+    target_directory.directory_name.set(name)
     target_directory.parent_index.set(parent_directory_index)
     parent_directory_child_indices = blendshape.target_directory[
         parent_directory_index
@@ -248,7 +245,7 @@ def apply_directory_children(
             if maya_directory_index is None:
                 maya_directory_index = add_target_directory(
                     blendshape,
-                    child_directory,
+                    child_directory.name,
                     parent_directory_index=parent_directory_index,
                 )
             apply_directory_children(
@@ -422,7 +419,7 @@ def _apply_directories(
         if maya_directory_index is None:
             maya_directory_index = add_target_directory(
                 blendshape,
-                data.directory[directory_index],
+                data.directory[directory_index].name,
                 parent_directory_index=parent_directory_index,
             )
         apply_directory_children(
@@ -532,7 +529,6 @@ def _apply_target_group_item_from_arrays(
     )  # type: ignore
     deltas[:, :3] = offsets
     deltas[:, 3] = 1
-    target_item.input_points_target.set_numpy(deltas)
 
     component_mfn, component_type = get_component_mfn_and_type_of_shape(input_geometry)
     non_empty_components: np.ndarray[tuple[int, Literal[1]], np.dtype[np.integer]] = (
@@ -547,7 +543,7 @@ def _apply_target_group_item_from_arrays(
         sorted_indices = indices[order]
         if np.any(sorted_indices[1:] == sorted_indices[:-1]):
             raise ValueError("Cannot apply multiple deltas to the same component.")
-        sorted_deltas = deltas[order]
+        sorted_deltas = non_empty_deltas[order]
         target_item.input_components_target.set_numpy([sorted_indices[:, None]], [component_type])
         target_item.input_points_target.set_numpy(array=sorted_deltas)
     else:
@@ -695,4 +691,45 @@ def add_or_apply_target_group_from_prim(
         blendshape,
         input_target_index,
         parent_directory_index,
+    )
+
+
+def import_blendshape_target_group_directory_contents_from_prim(
+    prim: Usd.Prim,
+    blendshape: BlendShapeNode,
+    input_target_index: int,
+    parent_directory_index: int,
+) -> None:
+    for child in prim.GetChildren():
+        child: Usd.Prim = child  # noqa
+        if child.IsA("Scope"):
+            import_blendshape_target_group_directory_from_prim(
+                child, blendshape, input_target_index, parent_directory_index
+            )
+        if child.IsA("BlendShape"):
+            add_or_apply_target_group_from_prim(
+                child, blendshape, input_target_index, parent_directory_index
+            )
+
+
+def import_blendshape_target_group_directory_from_prim(
+    prim: Usd.Prim,
+    blendshape: BlendShapeNode,
+    input_target_index: int,
+    parent_directory_index: int,
+    merge_directories: bool = True,
+) -> None:
+    """Create a directory (and everything below it) under parent_directory_index."""
+    directory_index = None
+    name = prim.GetDisplayName() or prim.GetName()
+    if merge_directories:
+        directory_index = find_child_blendshape_target(blendshape, parent_directory_index, name)
+    if directory_index is None:
+        directory_index = add_target_directory(blendshape, name, parent_directory_index)
+
+    return import_blendshape_target_group_directory_contents_from_prim(
+        prim,
+        blendshape,
+        input_target_index,
+        directory_index,
     )

@@ -10,9 +10,13 @@ from yrig.io.json import export_json, load_json
 from yrig.maya_api.node import BlendShapeNode
 from yrig.progress import progress_step
 from yrig.shape import get_shape
+from yrig.usd import compose_layers
 from yrig.usd.compose import create_export_stage
 
-from .apply import apply_blendshape_data
+from .apply import (
+    apply_blendshape_data,
+    import_blendshape_target_group_directory_contents_from_prim,
+)
 from .data import BlendShapeData
 from .get import define_prim_from_blendshape_target_group_directory, get_blendshape_data
 
@@ -192,3 +196,26 @@ def export_blendshapes_layer(
     to_export.Export(str(filepath), args={"format": "usda"})
     log.info(f"blendShape data exported to {filepath}")
     return True
+
+
+def import_blendshapes_layers(
+    blendshape: str | BlendShapeNode,
+    layer_paths: Path | Iterable[Path],
+    *,
+    prim_paths: Iterable[str | Sdf.Path] | None = None,
+    root_path: Sdf.Path | str | None = None,
+) -> None:
+    blendshape_node = (
+        blendshape
+        if isinstance(blendshape, BlendShapeNode)
+        else BlendShapeNode.from_existing(blendshape)
+    )
+    stage = compose_layers(layer_paths, prim_paths)
+    pose_interpolators = import_blendshape_target_group_directory_contents_from_prim(
+        stage.GetPrimAtPath("/blendshapes" if root_path is None else root_path),
+        blendshape_node,
+        0,
+        0,
+    )
+    log.info(f"blendShape data imported from {layer_paths}")
+    return pose_interpolators
