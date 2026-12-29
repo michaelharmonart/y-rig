@@ -94,9 +94,14 @@ def set_attr_group_sparse(attrs: Iterable[tuple[Usd.Attribute, Any]]) -> bool:
     return False
 
 
-def set_display_name_sparse(object: Usd.Object, display_name: str) -> bool:
+def set_display_name_sparse(
+    object: Usd.Object, display_name: str, use_base_name: bool = True
+) -> bool:
     existing_display_name = object.GetDisplayName()
-    existing_name: str = object.GetName()
+    if use_base_name and isinstance(object, Usd.Property):
+        existing_name: str = object.GetBaseName()
+    else:
+        existing_name = object.GetName()
 
     if existing_display_name == display_name:
         return False
