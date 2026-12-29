@@ -45,7 +45,7 @@ def int_array_to_numpy(
     count = array.length()
     result = np.empty(count, dtype=np.int32)
     if count:
-        util = om.MScriptUtil(om.MDoubleArray(count, 0.0))
+        util = om.MScriptUtil(om.MIntArray(count, 0.0))
         ptr = util.asIntPtr()
         array.get(ptr)
         memmove(result.ctypes.data, int(ptr), result.nbytes)
@@ -62,7 +62,7 @@ def numpy_to_int_array(
 
     count = data.shape[0]
     if count:
-        util = om.MScriptUtil(om.MDoubleArray(data.size, 0.0))
+        util = om.MScriptUtil(om.MIntArray(data.size, 0.0))
         ptr = util.asIntPtr()
 
         memmove(int(ptr), data.ctypes.data, data.nbytes)
