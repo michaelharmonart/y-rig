@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Collection, Iterable, Sequence
 from itertools import chain
 from typing import Literal
@@ -33,7 +35,7 @@ from yrig.maya_api.enum import BlendShapeInbetweenTargetType, BlendShapePostDefo
 from yrig.maya_api.node import BlendShapeNode
 from yrig.maya_api.utils import get_dag_path, get_plug
 from yrig.shape import get_component_mfn_and_type_of_shape
-from yrig.usd.author import set_attr_group_sparse, set_display_name_sparse
+from yrig.usd.author import define_prim, set_attr_group_sparse, set_display_name_sparse
 
 from .data import (
     BlendShapeData,
@@ -399,3 +401,75 @@ def define_blendshape_prim_from_target_group(
         if inbetween_normals and inbetween_normals.HasAuthoredValue():
             inbetween_normals.Block()
     return blendshape_prim
+
+
+def _define_blendshape_directory_prim(
+    stage: Usd.Stage, path: Sdf.Path, name: str | None = None
+) -> Usd.Prim:
+    prim = define_prim(stage, path, "Scope")
+    if name is not None:
+        set_display_name_sparse(prim, display_name=name)
+    return prim
+
+
+def should_export(path: Sdf.Path, include: Collection[Sdf.Path] | None) -> bool:
+    if include is None:
+        return True
+
+    return any(
+        path.HasPrefix(selected)  # Selected node or its descendants.
+        or selected.HasPrefix(path)  # Ancestor of a selected node.
+        for selected in include
+    )
+
+
+def define_prim_from_blendshape_target_group_directory(
+    stage: Usd.Stage,
+    path: Sdf.Path,
+    blendshape: BlendShapeNode,
+    input_index: int,
+    directory_index: int,
+    include: Collection[Sdf.Path] | None,
+    directory_name: str | None = None,
+) -> Usd.Prim | None:
+    if not should_export(path, include):
+        return None
+    exported_child = False
+    directory = blendshape.target_directory[directory_index]
+
+    for child_index in directory.child_indices.get():
+        if child_index < 0:
+            child_directory = blendshape.target_directory[-child_index]
+            name = child_directory.directory_name.get()
+        else:
+            name = blendshape.weight[child_index].get_alias() or f"target_{child_index}"
+
+        child_path = path.AppendChild(Tf.MakeValidIdentifier(name))
+
+        if child_index < 0:
+            child_prim = define_prim_from_blendshape_target_group_directory(
+                stage,
+                child_path,
+                blendshape,
+                input_index,
+                -child_index,
+                include,
+            )
+            if child_prim is not None:
+                exported_child = True
+        elif should_export(child_path, include):
+            define_blendshape_prim_from_target_group(
+                stage,
+                child_path,
+                blendshape,
+                input_index,
+                child_index,
+            )
+            exported_child = True
+    if not exported_child:
+        return None
+    resolved_directory_name = (
+        directory.directory_name.get() if directory_name is None else directory_name
+    )
+    directory_prim = _define_blendshape_directory_prim(stage, path, resolved_directory_name)
+    return directory_prim

@@ -573,7 +573,7 @@ def apply_blendshape_target_group_from_prim(
     target_group_index: int,
     set_weight_to_zero: bool = False,
 ) -> None:
-    target_group_name = prim.GetDisplayName() or prim.GetName()
+    target_group_name = prim.GetName()
     if blendshape.weight[target_group_index].get_alias() != target_group_name:
         blendshape.weight[target_group_index].set_alias(target_group_name)
     if set_weight_to_zero and blendshape.weight[target_group_index].is_settable():
@@ -666,7 +666,7 @@ def add_or_apply_target_group_from_prim(
     parent_directory_index: int,
 ) -> int:
     """Add a target group, or update an existing target with the same name."""
-    target_group_name = prim.GetDisplayName() or prim.GetName()
+    target_group_name = prim.GetName()
     existing_index = find_child_blendshape_target(
         blendshape, parent_directory_index, target_group_name
     )

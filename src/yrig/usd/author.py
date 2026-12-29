@@ -95,10 +95,17 @@ def set_attr_group_sparse(attrs: Iterable[tuple[Usd.Attribute, Any]]) -> bool:
 
 
 def set_display_name_sparse(object: Usd.Object, display_name: str) -> bool:
-    if object.GetName() != display_name and object.GetDisplayName() != display_name:
-        object.SetDisplayName(display_name)
-        return True
-    return False
+    existing_display_name = object.GetDisplayName()
+    existing_name: str = object.GetName()
+
+    if existing_display_name == display_name:
+        return False
+
+    if not existing_display_name and existing_name == display_name:
+        return False
+
+    object.SetDisplayName(display_name)
+    return True
 
 
 def deactivate_missing_children(prim: Usd.Prim, names: Iterable[str]) -> None:
