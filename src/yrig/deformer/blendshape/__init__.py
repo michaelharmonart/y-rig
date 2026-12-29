@@ -7,10 +7,12 @@ from .mirror import mirror_all_blendshape_targets, mirror_blendshape_targets
 from .serialize import (
     batch_export_blendshapes,
     export_blendshape,
+    export_blendshapes_layer,
     export_maya_shape_file,
     get_blendshape_data,
     import_blendshape,
     import_blendshapes_from_directories,
+    import_blendshapes_layers,
     import_maya_shape_file,
 )
 from .target import (
@@ -29,11 +31,13 @@ __all__ = [
     "create_blendshape",
     "directory",
     "export_blendshape",
+    "export_blendshapes_layer",
     "export_maya_shape_file",
     "get_blendshape_data",
     "get_target_weights",
     "import_blendshape",
     "import_blendshapes_from_directories",
+    "import_blendshapes_layers",
     "import_maya_shape_file",
     "mirror",
     "mirror_all_blendshape_targets",

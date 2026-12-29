@@ -24,7 +24,7 @@
             "attrs": {
                 "blendshape_path": {
                     "type": "raw",
-                    "value": "${file::${component_data}/lip_ribbon_primary.yshape}"
+                    "value": "${file::${component_data}/lip_ribbon_primary.usd}"
                 },
                 "body_skin": {
                     "type": "raw",
@@ -78,6 +78,9 @@
         },
         "/mouth_component/build": {
             "code": [
+                "blendshape_path_strings = ${filelist::${blendshape_path}}",
+                "blendshape_paths = [Path(path_str) for path_str in blendshape_path_strings]",
+                "",
                 "guides = yrig.component.mouth.MouthGuides()",
                 "yrig.component.mouth.Mouth(",
                 "    guides=guides,",
@@ -92,7 +95,7 @@
                 "    tertiary_skin=Path(\"${tertiary_skin}\"),",
                 "    mouth_slide_skin=Path(\"${mouth_slide_skin}\"),",
                 "    body_skin=Path(\"${body_skin}\"),",
-                "    blendshape_path=Path(\"${blendshape_path}\"),",
+                "    blendshape_paths=blendshape_paths,",
                 "    skin_set=\"${skin_set}\",",
                 ")"
             ]

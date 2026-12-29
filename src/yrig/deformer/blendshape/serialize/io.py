@@ -204,6 +204,7 @@ def import_blendshapes_layers(
     *,
     prim_paths: Iterable[str | Sdf.Path] | None = None,
     root_path: Sdf.Path | str | None = None,
+    psd_network: str | None = None,
 ) -> None:
     blendshape_node = (
         blendshape
@@ -218,4 +219,6 @@ def import_blendshapes_layers(
         0,
     )
     log.info(f"blendShape data imported from {layer_paths}")
+    if psd_network:
+        connect_to_psd_network(blendshape, psd_network)
     return pose_interpolators

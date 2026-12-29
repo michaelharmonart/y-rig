@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -9,8 +10,8 @@ from yrig.control import Control, ControlShape, create_control
 from yrig.deformer.blendshape import (
     add_blendshape_target_from_geometry,
     create_blendshape,
-    import_blendshape,
 )
+from yrig.deformer.blendshape.serialize import import_blendshapes_layers
 from yrig.joint import create_joint
 from yrig.maya_api.node.blendshape import BlendShapeNode
 from yrig.name import Side
@@ -79,7 +80,7 @@ class Mouth:
         tertiary_skin: Path,
         mouth_slide_skin: Path,
         body_skin: Path,
-        blendshape_path: Path,
+        blendshape_paths: Iterable[Path],
         blendshape_directory: str = "/rig/logic/face/mouth",
         psd_network: str = "mouth_psd",
         skin_set: str = "main_skin_grp",
@@ -182,7 +183,7 @@ class Mouth:
             geometry: str,
             *,
             skin: Path | None = None,
-            blendshape: Path | None = None,
+            blendshape_paths: Iterable[Path] | None = None,
             below: str | None = None,
         ) -> None:
             """Blendshape from the layer below (if any), then skin on top."""
@@ -191,11 +192,13 @@ class Mouth:
                 add_blendshape_target_from_geometry(bs, below, below)
             if skin is not None:
                 skin_and_apply_weights(skin, geometry)
-            if blendshape is not None:
+            if blendshape_paths is not None:
                 main_blendshape = create_blendshape(
                     geometry, parent_directory=blendshape_directory, name=f"{geometry}_main_psd"
                 )
-                import_blendshape(blendshape, main_blendshape, psd_network=psd_network)
+                import_blendshapes_layers(
+                    main_blendshape, blendshape_paths, psd_network=psd_network
+                )
 
         self.lip_ribbon_primary = _dup_ribbon("lip_ribbon_primary")
         self.lip_ribbon_secondary = _dup_ribbon("lip_ribbon_secondary")
@@ -206,7 +209,7 @@ class Mouth:
             parent_directory=blendshape_directory,
             name=f"{self.lip_ribbon_primary}_main_psd",
         )
-        import_blendshape(blendshape_path, self.lip_ribbon_psd, psd_network=psd_network)
+        import_blendshapes_layers(self.lip_ribbon_psd, blendshape_paths, psd_network=psd_network)
 
         self.lip_ribbon_primary_only = _dup_ribbon("lip_ribbon_primary_only")
 
@@ -299,9 +302,13 @@ class Mouth:
         _build_layer(self.lip_ribbon_primary, skin=primary_skin, below=self.lip_ribbon_secondary)
         _build_layer(self.lip_ribbon_def, below=self.lip_ribbon_primary)
 
-        _build_layer(self.lip_ribbon_primary_only, skin=primary_skin, blendshape=blendshape_path)
+        _build_layer(
+            self.lip_ribbon_primary_only, skin=primary_skin, blendshape_paths=blendshape_paths
+        )
 
-        _build_layer(self.lip_ribbon_primary_attach, skin=primary_skin, blendshape=blendshape_path)
+        _build_layer(
+            self.lip_ribbon_primary_attach, skin=primary_skin, blendshape_paths=blendshape_paths
+        )
         skin_and_apply_weights(mouth_slide_skin, self.lip_ribbon_primary_attach)
         skin_and_apply_weights(body_skin, self.lip_ribbon_primary_attach)
 
