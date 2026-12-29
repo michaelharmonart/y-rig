@@ -21,7 +21,7 @@ def point_array_to_numpy(
 
 
 def numpy_to_point_array(
-    array: np.ndarray[tuple[int, Literal[4]], np.dtype[np.float64]],
+    array: np.ndarray[tuple[int, Literal[4]], np.dtype[np.floating]],
 ) -> om.MPointArray:
     data = np.ascontiguousarray(array, dtype=np.float64)
     if data.ndim != 2 or data.shape[1] != 4:
@@ -53,7 +53,7 @@ def int_array_to_numpy(
 
 
 def numpy_to_int_array(
-    array: np.ndarray[tuple[int], np.dtype[np.int32]],
+    array: np.ndarray[tuple[int], np.dtype[np.integer]],
 ) -> om.MIntArray:
     data = np.asarray(array, dtype=np.int32)
     if data.ndim != 1:

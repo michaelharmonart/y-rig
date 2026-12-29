@@ -396,6 +396,6 @@ def define_blendshape_prim_from_target_group(
         inbetween = blendshape_object.GetInbetween(inbetween_attr_name)
         inbetween.GetAttr().Block()
         inbetween_normals = inbetween.GetNormalOffsetsAttr()
-        if inbetween_normals:
+        if inbetween_normals and inbetween_normals.HasAuthoredValue():
             inbetween_normals.Block()
     return blendshape_prim

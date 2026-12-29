@@ -7,20 +7,25 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
+from maya import cmds
 from maya.api.OpenMaya import (
     MDagPath,
     MFnComponent,
     MFnComponentListData,
     MFnDoubleIndexedComponent,
+    MFnSingleIndexedComponent,
     MObject,
     MPlug,
     MPoint,
     MPointArray,
 )
-from pxr import Usd, UsdSkel
+from pxr import Usd, UsdSkel, Vt
+from pxr.Vt import Vec3fArray
 
 from yrig.deformer.blendshape.core import get_blendshape_input_shape
-from yrig.maya_api.enum import BlendShapePostDeformationOrder
+from yrig.deformer.blendshape.target import weight_to_target_item_index
+from yrig.maya_api.attribute import BlendShapeInbetweenInfoAttribute
+from yrig.maya_api.enum import BlendShapeInbetweenTargetType, BlendShapePostDeformationOrder
 from yrig.maya_api.node import BlendShapeNode
 from yrig.maya_api.utils import get_dag_path, get_plug, set_point_array
 from yrig.shape import get_component_mfn_and_type_of_shape
@@ -518,8 +523,8 @@ def apply_blendshape_data(
 
 def _apply_target_group_item_from_arrays(
     target_item: BlendShapeInputTargetItemAttribute,
-    offsets: np.ndarray[tuple[int, Literal[3]], np.dtype[np.float64]],
-    point_indices: np.ndarray[tuple[int, Literal[1]], np.dtype[np.int32]],
+    offsets: np.ndarray[tuple[int, Literal[3]], np.dtype[np.floating]],
+    point_indices: np.ndarray[tuple[int], np.dtype[np.integer]],
     input_geometry: MDagPath,
 ) -> None:
     deltas: np.ndarray[tuple[int, Literal[4]], np.dtype[np.float64]] = np.empty(
@@ -530,20 +535,40 @@ def _apply_target_group_item_from_arrays(
     target_item.input_points_target.set_numpy(deltas)
 
     component_mfn, component_type = get_component_mfn_and_type_of_shape(input_geometry)
-    component_plug = get_plug(target_item.input_components_target)
-    non_empty_components: np.ndarray[tuple[int, Literal[1]], np.dtype[np.int32]] = (
-        point_indices if len(point_indices) > 0 else np.array([(0,)], dtype=np.int32)
+    non_empty_components: np.ndarray[tuple[int, Literal[1]], np.dtype[np.integer]] = (
+        point_indices[:, np.newaxis] if len(point_indices) > 0 else np.array([(0,)], dtype=np.int32)
     )  # Maya crashes if there are NO components
     non_empty_deltas: np.ndarray[tuple[int, Literal[4]], np.dtype[np.float64]] = (
         deltas if len(deltas) > 0 else np.array([(0, 0, 0, 1)], dtype=np.float64)
     )  # Maya crashes if there are NO points
+    if component_mfn == MFnSingleIndexedComponent:
+        indices = non_empty_components[:, 0]
+        order = np.argsort(indices)
+        sorted_indices = indices[order]
+        if np.any(sorted_indices[1:] == sorted_indices[:-1]):
+            raise ValueError("Cannot apply multiple deltas to the same component.")
+        sorted_deltas = deltas[order]
+        target_item.input_components_target.set_numpy([sorted_indices[:, None]], [component_type])
+        target_item.input_points_target.set_numpy(array=sorted_deltas)
+    else:
+        target_item.input_components_target.set_numpy([non_empty_components], [component_type])
+        target_item.input_points_target.set_numpy(array=non_empty_deltas)
+
+
+def _set_inbetween_interpolation_curve(inbetween_info: BlendShapeInbetweenInfoAttribute) -> None:
+    curve_points = (0.0, 0.0, 0.2, 0.2, 0.5, 0.5, 1.0, 1.0)
+    cmds.setAttr(
+        f"{inbetween_info.interpolation_curve}[0:3]",
+        *curve_points,  # type: ignore
+        type="float2",
+    )
 
 
 def apply_blendshape_target_group_from_prim(
     prim: Usd.Prim,
     blendshape: BlendShapeNode,
     input_geometry: MDagPath,
-    input_target_index: int,
+    input_index: int,
     target_group_index: int,
     set_weight_to_zero: bool = False,
 ) -> None:
@@ -552,10 +577,55 @@ def apply_blendshape_target_group_from_prim(
         blendshape.weight[target_group_index].set_alias(target_group_name)
     if set_weight_to_zero and blendshape.weight[target_group_index].is_settable():
         blendshape.weight[target_group_index].set(0)
-    target_group = blendshape.input_target[input_target_index].input_target_group[
-        target_group_index
-    ]
+    target_group = blendshape.input_target[input_index].input_target_group[target_group_index]
     target_group.post_deformers_mode.set(BlendShapePostDeformationOrder.NONE)
+
     blendshape_object = UsdSkel.BlendShape(prim)
+    offsets_attr = blendshape_object.GetOffsetsAttr()
+    primary_offsets: Vt.Vec3fArray = offsets_attr.Get()
+    primary_offsets_numpy = np.asarray(primary_offsets)
+    point_indices_attr = blendshape_object.GetPointIndicesAttr()
+
+    primary_target_item = target_group.input_target_item[6000]
+    target_group.input_target_item.clear()
+    if point_indices_attr and point_indices_attr.HasAuthoredValue():
+        point_indices: Vt.IntArray = point_indices_attr.Get()
+        point_indices_numpy = np.array(point_indices)
+        _apply_target_group_item_from_arrays(
+            primary_target_item, primary_offsets_numpy, point_indices_numpy, input_geometry
+        )
+    else:
+        non_zero_indices = np.flatnonzero(np.any(primary_offsets_numpy[:, :3] != 0, axis=1))
+        _apply_target_group_item_from_arrays(
+            primary_target_item,
+            primary_offsets_numpy[non_zero_indices],
+            non_zero_indices,
+            input_geometry,
+        )
+        point_indices_numpy = None
+
     inbetweens = blendshape_object.GetInbetweens()
-    pass
+    inbetween_info_array = blendshape.inbetween_info_group[target_group_index].inbetween_info
+    inbetween_info_array.clear()
+    for inbetween in inbetweens:
+        inbetween_attr = inbetween.GetAttr()
+        inbetween_name = inbetween_attr.GetDisplayName() or inbetween_attr.GetBaseName()
+        weight = inbetween.GetWeight()
+        item_index = weight_to_target_item_index(weight)
+        inbetween_item = target_group.input_target_item[item_index]
+        inbetween_info = inbetween_info_array[item_index]
+        offsets: Vec3fArray = inbetween.GetOffsets()
+        offsets_numpy = np.asarray(offsets)
+        if point_indices_numpy is None:
+            inbetween_point_indices = np.flatnonzero(np.any(offsets_numpy[:, :3] != 0, axis=1))
+            inbetween_offsets = offsets_numpy[inbetween_point_indices]
+
+        else:
+            inbetween_point_indices = point_indices_numpy
+            inbetween_offsets = offsets_numpy
+        _apply_target_group_item_from_arrays(
+            inbetween_item, inbetween_offsets, inbetween_point_indices, input_geometry
+        )
+        inbetween_info.inbetween_target_name.set(inbetween_name)
+        inbetween_info.inbetween_target_type.set(BlendShapeInbetweenTargetType.ABSOLUTE)
+        _set_inbetween_interpolation_curve(inbetween_info)

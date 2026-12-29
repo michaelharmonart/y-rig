@@ -126,7 +126,7 @@ class ComponentListAttribute(ValueArrayAttribute[str]):
 
     def set_numpy(
         self,
-        arrays: Iterable[np.ndarray[tuple[int, Literal[1, 2, 3]], np.dtype[np.int32]]],
+        arrays: Iterable[np.ndarray[tuple[int, Literal[1, 2, 3]], np.dtype[np.integer]]],
         component_types: Iterable[int],
     ) -> None:
         plug = self.get_om_plug()
