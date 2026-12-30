@@ -864,26 +864,26 @@
                     "type": "raw",
                     "value": "${psd_system}_psd"
                 },
-                "resolved_yshape_directories": {
+                "resolved_shape_directories": {
                     "type": "raw",
-                    "value": "${filelist::${yshape_directory}}"
+                    "value": "${filelist::${shape_directory}}"
                 },
-                "yshape_directory": {
+                "shape_directory": {
                     "type": "raw",
                     "value": "${file::${psd_system_path}}"
                 }
             },
             "code": [
-                "from yrig.deformer.blendshape import import_blendshapes_from_directories",
+                "from yrig.deformer.blendshape import import_blendshapes_layers_from_directories",
                 "",
-                "shape_directories = [Path(dir) for dir in ${resolved_yshape_directories}]",
+                "shape_directories = [Path(dir) for dir in ${resolved_shape_directories}]",
                 "geometry = ${geometry}",
                 "",
                 "def _geo_to_blendshape(geo: str):",
                 "    return f\"{geo}_${psd_layer}\"",
                 "    ",
                 "if shape_directories and geometry:",
-                "    import_blendshapes_from_directories(",
+                "    import_blendshapes_layers_from_directories(",
                 "        shape_directories,",
                 "        geometry,",
                 "        geo_to_blendshape=_geo_to_blendshape,",
