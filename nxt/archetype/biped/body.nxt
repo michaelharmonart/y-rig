@@ -211,6 +211,10 @@
                 "leg_psd_io"
             ],
             "attrs": {
+                "psd_directory": {
+                    "type": "raw",
+                    "value": "body/${psd_system}"
+                },
                 "text": {
                     "value": "PSD"
                 }

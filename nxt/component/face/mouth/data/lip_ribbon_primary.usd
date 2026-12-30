@@ -1,0 +1,113 @@
+#usda 1.0
+(
+    defaultPrim = "blendshapes"
+)
+
+def Scope "blendshapes"
+{
+    def Scope "mouth"
+    {
+        def Scope "mouth_L"
+        {
+            def BlendShape "mouth_L_driver_jnt_smile"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_L_driver_jnt_frown"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_L_driver_jnt_wide"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_L_driver_jnt_wide_smile"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_L_driver_jnt_wide_frown"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_L_driver_jnt_narrow"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_L_driver_jnt_narrow_smile"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_L_driver_jnt_narrow_frown"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+        }
+
+        def Scope "mouth_R"
+        {
+            def BlendShape "mouth_R_driver_jnt_smile"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_R_driver_jnt_frown"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_R_driver_jnt_wide"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_R_driver_jnt_wide_smile"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_R_driver_jnt_wide_frown"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_R_driver_jnt_narrow"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_R_driver_jnt_narrow_smile"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+
+            def BlendShape "mouth_R_driver_jnt_narrow_frown"
+            {
+                uniform vector3f[] offsets = []
+                uniform int[] pointIndices = []
+            }
+        }
+    }
+}
+

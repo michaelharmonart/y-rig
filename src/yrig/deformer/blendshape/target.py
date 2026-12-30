@@ -202,3 +202,11 @@ def add_blendshape_target_from_geometry(
     blendshape_node.weight[index].set_alias(name or geometry)
     blendshape_node.weight[index].set(default_value)
     return index
+
+
+def target_item_index_to_weight(index: int) -> float:
+    return (index - 5000) / 1000
+
+
+def weight_to_target_item_index(weight: float) -> int:
+    return round(weight * 1000 + 5000)

@@ -512,6 +512,10 @@
                     "type": "raw",
                     "value": "${/apply/deformation/main/psd/body_psd.blendshape}"
                 },
+                "psd_directory": {
+                    "type": "raw",
+                    "value": "face/${psd_system}"
+                },
                 "text": {
                     "value": "PSD"
                 }
