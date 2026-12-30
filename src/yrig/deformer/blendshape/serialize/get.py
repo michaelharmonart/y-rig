@@ -480,7 +480,10 @@ def define_prim_from_blendshape_target_group_directory(
         return None
     directory = blendshape.target_directory[directory_index]
     child_prims = []
-    for child_index in directory.child_indices.get():
+    child_indices = list(
+        dict.fromkeys(directory.child_indices.get())
+    )  # Maya is stupid and sometimes creates child index lists that have duplicates...
+    for child_index in child_indices:
         if child_index < 0:
             child_directory = blendshape.target_directory[-child_index]
             name = child_directory.directory_name.get()
